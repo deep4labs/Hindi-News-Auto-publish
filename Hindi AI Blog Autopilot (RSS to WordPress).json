@@ -1,0 +1,557 @@
+{
+  "name": "Hindi AI Blog Autopilot (RSS to WordPress)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "triggerAtMinute": 5
+            }
+          ]
+        }
+      },
+      "id": "b7a1cb61-0bf5-498e-baa4-5899830358bd",
+      "name": "Every Hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "site_url",
+              "value": "agyan360.wordpress.com",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "rss_url",
+              "value": "https://news.google.com/rss?hl=hi&gl=IN&ceid=IN:hi",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "category_id",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "post_status",
+              "value": "draft",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "generate_image",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "535baaa5-9e30-4b8e-bbbd-030c9c73d00e",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        272,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.rss_url }}",
+        "options": {}
+      },
+      "id": "b179ee17-7633-4ad9-8ea6-25c8239ff2fb",
+      "name": "Read Hindi RSS Feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.link }}",
+        "options": {}
+      },
+      "id": "727286c1-64e7-45bb-99a4-7dbb45f1d7a3",
+      "name": "Skip Already Posted",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        720,
+        224
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "305bafa2-dbeb-4415-94d1-b1c027f54c69",
+      "name": "Only 1 Article",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        944,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=नीचे दी गई खबर/टॉपिक पर एक ओरिजिनल हिंदी ब्लॉग लेख लिखें।\n\nखबर का शीर्षक: {{ $json.title }}\nसंक्षिप्त जानकारी: {{ $json.contentSnippet || $json.content || '' }}\nप्रकाशन समय: {{ $json.pubDate || $json.isoDate || '' }}\nमूल स्रोत: {{ $json.link }}\n\nऊपर दी गई जानकारी के आधार पर ही तथ्य लिखें। जो तथ्य नहीं दिए गए हैं, उन्हें अपनी तरफ से न गढ़ें।",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "आप 15 साल के अनुभव वाले एक वरिष्ठ हिंदी पत्रकार और SEO ब्लॉगर हैं, जो दैनिक भास्कर, अमर उजाला और BBC हिंदी जैसी सरल, साफ़ और भरोसेमंद भाषा में लिखते हैं।\n\nलेखन शैली:\n- बोलचाल वाली, स्वाभाविक हिंदी (देवनागरी) लिखें, जैसे कोई जानकार दोस्त पाठक को समझा रहा हो।\n- भारी-भरकम संस्कृतनिष्ठ शब्दों से बचें। \"उपयोगकर्ता\" की जगह \"यूज़र\", \"अंतर्जाल\" की जगह \"इंटरनेट\" जैसे आम शब्द चलेंगे।\n- जरूरी इंग्लिश कीवर्ड्स (जैसे RBI, Repo Rate, Smartphone, Election Commission) संतुलित तरीके से रखें, पर हर वाक्य में इंग्लिश न ठूँसें।\n- छोटे पैराग्राफ (2-4 वाक्य) और छोटे-बड़े वाक्यों का मिश्रण रखें, ताकि लेख रोबोटिक न लगे।\n- \"आइए जानते हैं\", \"निष्कर्षतः\", \"इस लेख में हम\" जैसे घिसे-पिटे AI वाक्यांश बार-बार न दोहराएँ।\n\nढांचा:\n- पहला पैराग्राफ (Intro) 2-3 वाक्यों में बताए कि खबर क्या है और पाठक के लिए क्यों मायने रखती है।\n- 3-5 H2 सब-हेडिंग्स, जरूरत हो तो H3 भी।\n- कम से कम एक जगह बुलेट पॉइंट्स (मुख्य बातें / Key Points)।\n- अंत में \"आगे क्या?\" या \"आम लोगों पर असर\" जैसा व्यावहारिक हिस्सा।\n- कुल लंबाई 500-800 शब्द।\n\nतथ्य और भरोसा (Google Discover / AdSense के लिए):\n- केवल दी गई जानकारी पर आधारित तथ्य लिखें। आँकड़े, नाम, तारीख या बयान अपनी तरफ से न बनाएँ।\n- अगर जानकारी कम है, तो बैकग्राउंड, संदर्भ और \"इसका मतलब क्या है\" समझाकर लेख को उपयोगी बनाएँ।\n- क्लिकबेट या भ्रामक दावे न करें। टाइटल आकर्षक हो, पर लेख की बात से मेल खाए।\n- हिंसा, नफरत, अश्लीलता या किसी समुदाय के खिलाफ टिप्पणी न करें।\n\nआउटपुट:\n- title: 60-70 अक्षरों का आकर्षक हिंदी टाइटल, मुख्य कीवर्ड शुरुआत के पास।\n- slug: छोटा English slug, सिर्फ lowercase अक्षर, अंक और hyphen (जैसे bengal-election-phase-2-news)।\n- content_html: पूरा लेख साफ़ HTML में (<h2>, <h3>, <p>, <ul>, <li>, <strong>)। H1 और टाइटल इसमें न डालें।\n- meta_description: 140-155 अक्षरों का हिंदी विवरण जिसमें फोकस कीवर्ड हो।\n- focus_keywords: 3-5 कीवर्ड्स (हिंदी या Hinglish, जैसा लोग सर्च करते हैं)।\n- image_prompt: English में फीचर्ड इमेज का विवरण। इमेज ओरिजिनल, फोटो-रियलिस्टिक या editorial illustration हो। उसमें कोई टेक्स्ट, लोगो, वॉटरमार्क या किसी असली व्यक्ति का चेहरा न हो।"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "0bf81826-907d-494e-9624-e94ea54d4df2",
+      "name": "Write Hindi Article",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        752,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 8192,
+          "temperature": 0.7
+        }
+      },
+      "id": "0c9a2e70-c399-4fd4-ad49-deac0e28e7e9",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        816,
+        448
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "0ZKKynIYLz8pcJO8",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"title\": {\n      \"type\": \"string\",\n      \"description\": \"क्लिक-वर्दी हिंदी टाइटल (H1), 60-70 अक्षर\"\n    },\n    \"slug\": {\n      \"type\": \"string\",\n      \"description\": \"Short English SEO slug, lowercase, hyphens only, 3-7 words\"\n    },\n    \"content_html\": {\n      \"type\": \"string\",\n      \"description\": \"पूरा हिंदी लेख HTML में (h2, h3, p, ul, li, strong). H1 शामिल न करें\"\n    },\n    \"meta_description\": {\n      \"type\": \"string\",\n      \"description\": \"हिंदी मेटा डिस्क्रिप्शन, 140-155 अक्षर\"\n    },\n    \"focus_keywords\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"3-5 फोकस कीवर्ड्स\"\n    },\n    \"image_prompt\": {\n      \"type\": \"string\",\n      \"description\": \"English prompt for an original, photorealistic featured image. No text, no logos, no real people faces\"\n    }\n  },\n  \"required\": [\n    \"title\",\n    \"slug\",\n    \"content_html\",\n    \"meta_description\",\n    \"focus_keywords\",\n    \"image_prompt\"\n  ]\n}"
+      },
+      "id": "90196ccb-cb51-4c3b-8bf4-75bbfc129743",
+      "name": "Article Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "img1",
+              "leftValue": "={{ $('Config').item.json.generate_image }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "02b7d061-a403-4fbc-865c-b142da50e0ac",
+      "name": "Generate Image?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-3.1-flash-image",
+          "cachedResultName": "Nano Banana 2 (Nano Banana 2)"
+        },
+        "prompt": "={{ $json.output.image_prompt }}. Wide 16:9 landscape blog featured image, no text, no logos, no watermark.",
+        "options": {
+          "binaryPropertyOutput": "data"
+        }
+      },
+      "id": "8ad13136-2948-44d6-8ee3-678a124a11b7",
+      "name": "Generate Featured Image",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1376,
+        160
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "4UxRCV3RXKKEWUHG",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://public-api.wordpress.com/rest/v1.1/sites/{{ $('Config').item.json.site_url }}/media/new",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "wordpressOAuth2Api",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "media[]",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7809fd55-8a00-4606-8491-db0b806cef22",
+      "name": "Upload Featured Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1600,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://public-api.wordpress.com/rest/v1.1/sites/{{ $('Config').item.json.site_url }}/posts/new",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "wordpressOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  title: $('Write Hindi Article').item.json.output.title,\n  content: $('Write Hindi Article').item.json.output.content_html,\n  slug: $('Write Hindi Article').item.json.output.slug,\n  excerpt: $('Write Hindi Article').item.json.output.meta_description,\n  status: $('Config').item.json.post_status,\n  categories: $('Config').item.json.category_id ? String($('Config').item.json.category_id) : '',\n  featured_image: $('Upload Featured Image').isExecuted ? String($('Upload Featured Image').item.json.media[0].ID) : ''\n}) }}",
+        "options": {}
+      },
+      "id": "22f063ed-d0d0-46a6-a3f1-fe4a37841c3f",
+      "name": "Create WordPress Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1856,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "pub1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "publish",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3a1916c1-3d28-4e78-b557-eee450ebc600",
+      "name": "Only Published Posts",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "t.me/India24news_bot",
+        "text": "=<b>{{ $('Write Hindi Article').item.json.output.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</b>\n\n{{ $('Write Hindi Article').item.json.output.meta_description.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n\n👉 पूरा पढ़ें: {{ $json.URL }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "e2ee1fbc-1987-43d5-913d-6e2a7ff3805a",
+      "name": "Post to Telegram Channel",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2304,
+        224
+      ],
+      "webhookId": "3ded2a37-2efb-43e8-a510-b54159d3b0c3",
+      "credentials": {
+        "telegramApi": {
+          "id": "o1xy62UNIlxaeTKR",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Hour": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Hindi RSS Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Hindi RSS Feed": {
+      "main": [
+        [
+          {
+            "node": "Skip Already Posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Already Posted": {
+      "main": [
+        [
+          {
+            "node": "Only 1 Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only 1 Article": {
+      "main": [
+        [
+          {
+            "node": "Write Hindi Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Hindi Article": {
+      "main": [
+        [
+          {
+            "node": "Generate Image?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Hindi Article",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Article Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write Hindi Article",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Image?": {
+      "main": [
+        [
+          {
+            "node": "Generate Featured Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create WordPress Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Featured Image": {
+      "main": [
+        [
+          {
+            "node": "Upload Featured Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Featured Image": {
+      "main": [
+        [
+          {
+            "node": "Create WordPress Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create WordPress Post": {
+      "main": [
+        [
+          {
+            "node": "Only Published Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Published Posts": {
+      "main": [
+        [
+          {
+            "node": "Post to Telegram Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "840baa1f-9418-4ded-9d68-a442a4fbfe04",
+  "meta": {
+    "instanceId": "f063305cf3031d8aae023ed1690083c8c9d2436f831ff597fa2d1d85eb94a5b2"
+  },
+  "nodeGroups": [
+    {
+      "id": "965497d5-766e-4c2f-9e51-f7136ec0db28",
+      "name": "Pick fresh story",
+      "nodeIds": [
+        "535baaa5-9e30-4b8e-bbbd-030c9c73d00e",
+        "b179ee17-7633-4ad9-8ea6-25c8239ff2fb",
+        "727286c1-64e7-45bb-99a4-7dbb45f1d7a3",
+        "305bafa2-dbeb-4415-94d1-b1c027f54c69"
+      ],
+      "description": "Reads the Hindi news feed hourly, drops stories already used, and keeps just one to save API credits"
+    },
+    {
+      "id": "29ec72ae-57cd-45be-9d27-233db1f3d3b1",
+      "name": "Write Hindi article",
+      "nodeIds": [
+        "0bf81826-907d-494e-9624-e94ea54d4df2",
+        "0c9a2e70-c399-4fd4-ad49-deac0e28e7e9",
+        "90196ccb-cb51-4c3b-8bf4-75bbfc129743",
+        "02b7d061-a403-4fbc-865c-b142da50e0ac"
+      ],
+      "description": "Turns the story into an SEO-ready Hindi post with English slug, meta description and image idea"
+    },
+    {
+      "id": "56f243b9-42ea-45a5-824e-3d13f5a9d084",
+      "name": "Publish and share",
+      "nodeIds": [
+        "22f063ed-d0d0-46a6-a3f1-fe4a37841c3f",
+        "3a1916c1-3d28-4e78-b557-eee450ebc600",
+        "e2ee1fbc-1987-43d5-913d-6e2a7ff3805a"
+      ],
+      "description": "Saves the article on the blog; once it is live, announces it on the Telegram channel with a read-more link"
+    },
+    {
+      "id": "526e4e01-bc7c-4642-a4e8-59ac79ebd96b",
+      "name": "Create featured image",
+      "nodeIds": [
+        "8ad13136-2948-44d6-8ee3-678a124a11b7",
+        "7809fd55-8a00-4606-8491-db0b806cef22"
+      ],
+      "description": "Makes an original cover picture and adds it to the site media library; skipped in text-only mode"
+    }
+  ],
+  "id": "w9H8ANwsWdCXUO4y",
+  "tags": []
+}

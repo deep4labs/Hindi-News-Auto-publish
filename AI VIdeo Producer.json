@@ -1,0 +1,430 @@
+{
+  "name": "AI VIdeo Producer",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        16
+      ],
+      "id": "9963164f-2fa0-40c2-9ac5-c36a6177a4de",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\"Write a 45 sec You Tube Shorts script on Lega Awareness Topic provided in Google Sheet.\" \nWrite ONLY the spoken Hindi narration in Devanagari script. Do not include any English words, brackets, or headings.\n\n{{ $json['Daily Video Topic'] }}  \n\n{{ $json['Target Duration'] }}\n{{ $json['Character Sheet Image Prompt (consistent AI character look)'] }}\n{{ $json['Core Legal Awareness Message'] }}\n\n\nOutput ONLY the final Hindi scriot without any introductory or concluding text.\n",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        448,
+        16
+      ],
+      "id": "5bb331ad-5ad0-4eba-a98b-ce7df370ca71",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1qWtW2FZfDRl4ueZH29Iaygi5Gf10JdxQv_Ha0AbgStw",
+          "mode": "list",
+          "cachedResultName": "AI Video Producer",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qWtW2FZfDRl4ueZH29Iaygi5Gf10JdxQv_Ha0AbgStw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1292379474,
+          "mode": "list",
+          "cachedResultName": "30-Day Video Calendar",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qWtW2FZfDRl4ueZH29Iaygi5Gf10JdxQv_Ha0AbgStw/edit#gid=1292379474"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Day",
+              "lookupValue": "1"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        16
+      ],
+      "id": "fb8c350a-c59c-4c74-856b-a5feabb746cb",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "oB8mI7BnhvN8vbjX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1qWtW2FZfDRl4ueZH29Iaygi5Gf10JdxQv_Ha0AbgStw",
+          "mode": "list",
+          "cachedResultName": "AI Video Producer",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qWtW2FZfDRl4ueZH29Iaygi5Gf10JdxQv_Ha0AbgStw/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1292379474,
+          "mode": "list",
+          "cachedResultName": "30-Day Video Calendar",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1qWtW2FZfDRl4ueZH29Iaygi5Gf10JdxQv_Ha0AbgStw/edit#gid=1292379474"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Day": "={{ $('Get row(s) in sheet').item.json.Day }}",
+            "SCRIPT": "={{ $('AI Agent').item.json.output }}",
+            "drive link": "={{ $json.webViewLink }}"
+          },
+          "matchingColumns": [
+            "Day"
+          ],
+          "schema": [
+            {
+              "id": "Day",
+              "displayName": "Day",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Daily Video Topic",
+              "displayName": "Daily Video Topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SCRIPT",
+              "displayName": "SCRIPT",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Target Duration",
+              "displayName": "Target Duration",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Character Sheet Image Prompt (consistent AI character look)",
+              "displayName": "Character Sheet Image Prompt (consistent AI character look)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Core Legal Awareness Message",
+              "displayName": "Core Legal Awareness Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Opening Hook (first 3 seconds)",
+              "displayName": "Opening Hook (first 3 seconds)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Viewer CTA",
+              "displayName": "Viewer CTA",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Legal Accuracy / Production Note",
+              "displayName": "Legal Accuracy / Production Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "drive link",
+              "displayName": "drive link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        224
+      ],
+      "id": "5abe570f-9930-4003-b3e3-9ba43761ab77",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "oB8mI7BnhvN8vbjX",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.elevenlabs.io/v1/text-to-speech/EXAVITQu4vr4xnSDxMaL",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "xi-api-key",
+              "value": "sk_768f487092dee3b6295700f96575a2ebd647637c1e8de586"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "={{ $('AI Agent').item.json.output }}"
+            },
+            {
+              "name": "model_id",
+              "value": "eleven_multilingual_v2"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        0
+      ],
+      "id": "6625486b-94f8-45fd-80f9-cf54a47c0bb1",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        320,
+        224
+      ],
+      "id": "dab7c746-5a9d-41a8-882c-efc0ad0653a5",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "0ZKKynIYLz8pcJO8",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        944,
+        0
+      ],
+      "id": "a9cb5d07-5327-44ee-9de7-bb766fa25d3a",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "KBhZ2Z7FHkfMwPIE",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        []
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "35fb5912-4c0f-459d-977c-8d6d771a9ded",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f063305cf3031d8aae023ed1690083c8c9d2436f831ff597fa2d1d85eb94a5b2"
+  },
+  "nodeGroups": [],
+  "id": "vMPFpLp8IJzplypz",
+  "tags": []
+}
