@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#142b45">
+<meta name="description" content="अGyan360 Fact Check — वायरल दावों, तस्वीरों, वीडियो और सोशल मीडिया पोस्ट की जाँच सेवा।">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://agyan360.onrender.com/fact-check.html">
+<title>अGyan360 Fact Check | दावा जाँचें</title>
+<style>
+:root{--navy:#142b45;--gold:#c8a45c;--paper:#f5f2eb;--card:#fff;--ink:#172638;--muted:#687687;--line:#e5dfd3}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 Georgia,"Noto Serif Devanagari",serif}.wrap{width:min(850px,calc(100% - 30px));margin:auto}.top{background:var(--navy);color:#fff;padding:16px 0}.top a{color:#f0d18b;text-decoration:none}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;margin:26px 0;box-shadow:0 12px 32px rgba(20,43,69,.07)}h1{margin:0 0 8px;font-size:clamp(27px,5vw,38px)}.muted{color:var(--muted)}.notice{background:#fff5df;border:1px solid #e5c98f;border-radius:8px;padding:13px;color:#61491f;margin:18px 0}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab{border:1px solid var(--line);background:#fff;padding:9px 13px;border-radius:6px;cursor:pointer}.tab[aria-pressed=true]{background:var(--navy);color:#fff}.panel{display:none}.panel.active{display:block}label{display:block;font-weight:bold;margin:12px 0 6px}textarea,input[type=url],input[type=file]{width:100%;padding:12px;border:1px solid #cfc8bb;border-radius:6px;background:#fff;font:inherit}textarea{min-height:145px;resize:vertical}.hint{font-size:13px;color:var(--muted)}.btn{display:inline-block;background:var(--navy);color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;border:0;margin-top:14px}.disabled{opacity:.55;cursor:not-allowed}.back{display:inline-block;margin:14px 0;color:var(--navy)}footer{padding:10px 0 35px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><strong>अGyan360 · FACT CHECK</strong><div><a href="./">← मुख्य वेबसाइट पर लौटें</a></div></div></header>
+<main class="wrap">
+<section class="card">
+<div class="muted">तथ्य-जाँच सेवा</div><h1>किसी दावे की जाँच करें</h1>
+<p class="muted">किसी वायरल संदेश, खबर, तस्वीर, वीडियो या सोशल मीडिया पोस्ट की सत्यता समझने में मदद के लिए यह सेवा तैयार की जा रही है।</p>
+<div class="notice"><strong>सेवा अभी निर्माणाधीन है।</strong> इस पेज पर अभी कोई फाइल या दावा सबमिट नहीं होता और कोई सत्यापन परिणाम तैयार नहीं किया जाता। वास्तविक जाँच इंजन और प्रमाण-स्रोत जोड़ने के बाद ही सबमिशन चालू होगा।</div>
+<div class="tabs" role="group" aria-label="जाँच का प्रकार">
+<button class="tab" type="button" data-tab="text" aria-pressed="true">Text</button>
+<button class="tab" type="button" data-tab="image" aria-pressed="false">Image</button>
+<button class="tab" type="button" data-tab="video" aria-pressed="false">Video</button>
+<button class="tab" type="button" data-tab="url" aria-pressed="false">Social Post / URL</button>
+</div>
+<div class="panel active" id="panel-text"><label for="claim">दावा या संदेश</label><textarea id="claim" placeholder="यहाँ वह दावा पेस्ट करें जिसकी जाँच करवानी है…" disabled></textarea></div>
+<div class="panel" id="panel-image"><label for="image">तस्वीर चुनें</label><input id="image" type="file" accept="image/*" disabled><p class="hint">Image upload अभी सक्रिय नहीं है।</p></div>
+<div class="panel" id="panel-video"><label for="video">वीडियो चुनें</label><input id="video" type="file" accept="video/*" disabled><p class="hint">Video upload अभी सक्रिय नहीं है।</p></div>
+<div class="panel" id="panel-url"><label for="posturl">सोशल मीडिया पोस्ट या वेबपेज URL</label><input id="posturl" type="url" placeholder="https://…" disabled><p class="hint">URL submission अभी सक्रिय नहीं है।</p></div>
+<button class="btn disabled" type="button" disabled>Fact Check Submit — जल्द उपलब्ध होगा</button>
+<p class="hint">जब सेवा शुरू होगी, रिपोर्ट में निष्कर्ष, जाँच की तारीख, विश्वसनीय स्रोतों के लिंक और सीमाएँ दी जाएँगी। बिना पर्याप्त प्रमाण के किसी दावे को सही या गलत घोषित नहीं किया जाएगा।</p>
+</section>
+<footer>© <span id="year"></span> अGyan360 · <a href="./">Home</a></footer>
+</main>
+<script>
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id==="panel-"+b.dataset.tab));}));
+document.getElementById("year").textContent=new Date().getFullYear();
+</script>
+</body></html>
