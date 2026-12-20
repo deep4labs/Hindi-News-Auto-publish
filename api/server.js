@@ -1,4 +1,5 @@
 const http = require("node:http");
+const crypto = require("node:crypto");
 
 const PORT = Number(process.env.PORT || 10000);
 const SITE_ORIGIN = process.env.CORS_ORIGIN || "https://agyan360.onrender.com";
@@ -6,6 +7,8 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY || "";
 const FACTCHECK_KEY = process.env.GOOGLE_FACT_CHECK_API_KEY || "";
 const IMAGE_TOKEN = process.env.AGYAN360_AUTOMATION_TOKEN || "";
 const OPENAI_KEY = process.env.OPENAI_API_KEY || "";
+const GOOGLE_TTS_SERVICE_ACCOUNT_JSON = process.env.GOOGLE_TTS_SERVICE_ACCOUNT_JSON || "";
+let googleTtsTokenCache = { token: "", expiresAt: 0 };
 const MAX_BODY = 24 * 1024 * 1024;
 const counters = new Map();
 
@@ -202,27 +205,65 @@ async function generateImage(body) {
   }
   throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
 }
+async function getGoogleTtsAccessToken() {
+  if (googleTtsTokenCache.token && googleTtsTokenCache.expiresAt > Date.now() + 60000) return googleTtsTokenCache.token;
+  if (!GOOGLE_TTS_SERVICE_ACCOUNT_JSON) throw Object.assign(new Error("GOOGLE_TTS_SERVICE_ACCOUNT_JSON Render backend में सेट नहीं है।"), { status: 503, code: "GOOGLE_TTS_CREDENTIALS_MISSING" });
+  let account;
+  try { account = JSON.parse(GOOGLE_TTS_SERVICE_ACCOUNT_JSON); } catch (_) { throw Object.assign(new Error("Google TTS service account JSON invalid है।"), { status: 503 }); }
+  if (!account.client_email || !account.private_key) throw Object.assign(new Error("Google TTS service account में client_email/private_key missing है।"), { status: 503 });
+  const enc = value => Buffer.from(value).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = enc(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + enc(JSON.stringify({
+    iss: account.client_email, scope: "https://www.googleapis.com/auth/cloud-platform",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600
+  }));
+  const signer = crypto.createSign("RSA-SHA256");
+  signer.update(unsigned);
+  const assertion = unsigned + "." + signer.sign(account.private_key, "base64url");
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+    signal: AbortSignal.timeout(20000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw Object.assign(new Error("Google OAuth token error: " + ((data.error_description || data.error) || response.status)), { status: 502 });
+  googleTtsTokenCache = { token: data.access_token, expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000 };
+  return data.access_token;
+}
+function splitTextByBytes(text, maxBytes) {
+  const chunks = [];
+  let current = "";
+  let bytes = 0;
+  for (const char of text) {
+    const size = Buffer.byteLength(char, "utf8");
+    if (bytes + size > maxBytes && current) { chunks.push(current); current = ""; bytes = 0; }
+    current += char; bytes += size;
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
 async function generateAudio(body) {
-  if (!OPENAI_KEY) throw Object.assign(new Error("OPENAI_API_KEY Render backend में सेट नहीं है।"), { status: 503, code: "OPENAI_API_KEY_MISSING" });
   const text = String(body.text || "").trim();
   if (text.length < 80 || text.length > 24000) throw Object.assign(new Error("Podcast narration 80 से 24,000 अक्षरों के बीच होनी चाहिए।"), { status: 400 });
-  const chunks = text.match(/[\\s\\S]{1,3800}/g) || [];
+  const token = await getGoogleTtsAccessToken();
+  const chunks = splitTextByBytes(text, 4500);
   const audioParts = [];
   for (const chunk of chunks) {
-    const r = await fetch("https://api.openai.com/v1/audio/speech", {
+    const response = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
       method: "POST",
-      headers: { "Authorization": "Bearer " + OPENAI_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: body.voice || "coral", input: chunk, instructions: "Speak clearly in natural Hindi. Use a warm, professional news-podcast presenter style. Pronounce names and numbers carefully." }),
-      signal: AbortSignal.timeout(120000)
+      headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        input: { text: chunk },
+        voice: { languageCode: "hi-IN", name: process.env.GOOGLE_TTS_VOICE || "hi-IN-Standard-A" },
+        audioConfig: { audioEncoding: "MP3", speakingRate: 1.0 }
+      }),
+      signal: AbortSignal.timeout(60000)
     });
-    if (!r.ok) {
-      const detail = await r.text();
-      throw Object.assign(new Error("OpenAI TTS HTTP " + r.status + ": " + detail.slice(0, 300)), { status: 502 });
-    }
-    audioParts.push(Buffer.from(await r.arrayBuffer()));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.audioContent) throw Object.assign(new Error("Google Cloud TTS HTTP " + response.status + ": " + ((data.error && data.error.message) || "Audio response missing")), { status: 502 });
+    audioParts.push(Buffer.from(data.audioContent, "base64"));
   }
-  const audio = Buffer.concat(audioParts);
-  return { mimeType: "audio/mpeg", audioBase64: audio.toString("base64"), format: "mp3", provider: "OpenAI", chunks: chunks.length };
+  return { mimeType: "audio/mpeg", audioBase64: Buffer.concat(audioParts).toString("base64"), format: "mp3", provider: "Google Cloud Text-to-Speech", voice: process.env.GOOGLE_TTS_VOICE || "hi-IN-Standard-A", chunks: chunks.length };
 }
 const app = http.createServer(async function (req, res) {
   cors(req, res);
@@ -232,13 +273,13 @@ const app = http.createServer(async function (req, res) {
     return reply(res, 200, {
       ok: true,
       service: "agyan360-fact-check-api",
-      configured: { gemini: Boolean(GEMINI_KEY), googleFactCheck: Boolean(FACTCHECK_KEY), imageAutomationToken: Boolean(IMAGE_TOKEN), openai: Boolean(OPENAI_KEY) },
+      configured: { gemini: Boolean(GEMINI_KEY), googleFactCheck: Boolean(FACTCHECK_KEY), imageAutomationToken: Boolean(IMAGE_TOKEN), openaiImage: Boolean(OPENAI_KEY), googleTts: Boolean(GOOGLE_TTS_SERVICE_ACCOUNT_JSON) },
       capabilities: {
         textFactCheck: Boolean(FACTCHECK_KEY),
         urlFactCheck: Boolean(FACTCHECK_KEY),
         imageFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
         videoFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
-        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN), podcastAudioGeneration: Boolean(OPENAI_KEY && IMAGE_TOKEN)
+        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN), podcastAudioGeneration: Boolean(GOOGLE_TTS_SERVICE_ACCOUNT_JSON && IMAGE_TOKEN)
       }
     });
   }
