@@ -2,11 +2,10 @@
 
 **Automation source is Google Apps Script, not n8n.** The Apps Script code is stored in `apps-script/Agyan360_Newsroom_Autopilot.gs`.
 
-## Planned/implemented in source
-- AI knowledge articles: tools, how-to, hacks, success stories, updates, careers, automation, AI business.
-- Main hard news and live/developing news: public affairs/government decisions, politics, economy/business, courts/law, crime/security, accidents/disasters, weather, health, education, science/technology.
-- Category list intentionally has **no National or International category**.
-- RSS discovery feeds: AI topic search, broad hard-news search, live updates, business/economy, tech/science/health/education, plus Vaibhav Sisinty public YouTube channel RSS.
+## Current editorial scope
+- AI-only newsroom: AI News/Updates, AI Tools and Reviews, AI How-To, Tutorials, Hacks/Tips, Comparisons, Explainers, Research, Models/Releases, Agents, Automation, AI Business/Economy, Careers/Jobs, Education, Startups, Success Stories, Use Cases, Product Reviews and Events.
+- General Hard News, Live News, politics, crime, accidents and unrelated stories are excluded.
+- RSS discovery feeds focus on AI news, AI how-to/tutorials, new AI tools and AI creator YouTube feed.
 - Groq writes original Hindi article from RSS headline/summary/link; does not claim to read the full source or video. Source attribution and original URL required.
 - Gemini editorial image generation via protected Render API; image is uploaded to WordPress media and attached as featured image.
 - WordPress post publishing, Google Sheet newsroom log/dedupe, optional Telegram notification.
@@ -25,7 +24,7 @@ Set Apps Script Project Settings → Script Properties:
 Run `setup()` once, authorize it, then manually run `runNewsPipeline()` to test. It schedules another run roughly 80 minutes later. Apps Script trigger timing can drift, and 18 successful stories/day is not guaranteed.
 
 ## Homepage
-The Render static homepage uses the WordPress.com public REST feed. Its newest post is shown as the lead story and breaking strip; category filters are aligned to the newsroom taxonomy. This repository change does not itself prove Render has finished deploying.
+The Render static homepage uses the WordPress.com public REST feed. Homepage navigation, SEO title/description, AI editorial positioning and category chips are updated for an AI tools/news/how-to publication; general Hard/Live news labels and breaking strip are removed. AI categories include Tools, How-To, Tutorials, Hacks, Research, Models, Agents, Automation, Business, Careers, Education, Startups and Success Stories. GitHub commit does not itself prove Render has finished deploying.
 
 ## Important completion checklist
 - Code committed to GitHub: yes.
@@ -36,7 +35,7 @@ The Render static homepage uses the WordPress.com public REST feed. Its newest p
 - RSS/Groq/image upload/WordPress publish/Telegram end-to-end run: not verified.
 - Render homepage deployment status after latest commit: not verified.
 
-## Editorial and copyright guardrails
+## Related video and social embeds\n- Article body may append a related YouTube video or public X/Twitter post only when a real relevant URL is present in source/editor research. Do not invent video/post URLs or claim the clip was watched based on RSS metadata. Prefer WordPress-supported native embeds/oEmbed or official embed cards; link out if embedding fails. Keep the embed after the article and source attribution.\n\n## Editorial and copyright guardrails
 RSS headlines/snippets are discovery leads, not sufficient proof for every detail. Do not fabricate quotes, dates, figures, eyewitness accounts or claims; do not copy source articles or transcripts. Use original writing and link/credit the source. Attribution does not automatically grant reuse rights; review publisher terms and permissions. The Google News RSS aggregator can still return sources with different reuse terms, so the source filter is not a universal legal guarantee. AI generated news images are illustrations, not documentary photographs or evidence.
 
 ## Deployment
