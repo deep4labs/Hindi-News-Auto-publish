@@ -23,7 +23,7 @@ Important limits:
 - Render API environment variables still need to be configured: GEMINI_API_KEY and GOOGLE_FACT_CHECK_API_KEY.
 - The browser never receives these API keys.
 
-## AI news images — pending Apps Script connection
+## News image failover and podcast audio\n\n- Protected image API tries Gemini image generation first, then OpenAI Image API when `OPENAI_API_KEY` is configured.\n- Apps Script uploads the returned image to WordPress and attaches it as the featured image. If all image providers fail, the article draft can still be created without an image.\n- Protected podcast API uses Google Cloud Text-to-Speech to create Hindi MP3 audio. Apps Script uploads the MP3 to WordPress and embeds an audio player plus download link in the article draft.\n- Render secrets required: `OPENAI_API_KEY` (optional image fallback), `GOOGLE_TTS_SERVICE_ACCOUNT_JSON` (podcast), and existing `AGYAN360_AUTOMATION_TOKEN`. Enable Cloud Text-to-Speech and billing in Google Cloud; service account must have Text-to-Speech access.\n- Google Cloud Standard voices have a published monthly free allowance, but billing must still be enabled and usage beyond free quota can incur charges. See Google Cloud pricing.\n\n## AI news images — Apps Script connection
 
 The backend contains a protected Gemini image-generation endpoint using the Gemini 3.1 Flash Image model selected in the earlier workflow. It is not yet connected to the live Apps Script publishing function.
 
@@ -50,7 +50,7 @@ See api/README.md for endpoints and configuration.
 
 ## Still pending
 
-- Connect generated news images to the actual Apps Script publishing function.
+- Import the updated Apps Script source into the actual Apps Script project, configure Render/Script Properties, and run an end-to-end image + audio test.
 - Implement the newsroom fact-verification workflow for incoming articles, including source collection, claim extraction, independent source comparison, evidence logging and a publish gate.
 - True Most Read analytics, NewsArticle metadata, sitemap automation and other editorial operations.
 - The existing n8n workflow export is a prior inactive workflow and is not the live Apps Script automation.
@@ -63,4 +63,4 @@ Google News RSS is used for story discovery only. RSS titles and snippets are no
 ## Latest combined newsroom source
 - Apps Script: `apps-script/Agyan360_Newsroom_Autopilot.gs` (combined AI + Hard/Live News, AI image generation, WordPress publish, Sheets log, optional Telegram).
 - Full current scope and deployment checklist: `NEWSROOM_AUTOMATION_STATUS.md`.
-- The Apps Script source still needs to be copied/imported into the live Google Apps Script project, Script Properties configured, and end-to-end run tested. The Render image API is missing `GEMINI_API_KEY` and `AGYAN360_AUTOMATION_TOKEN` at last check, so AI image generation is not live yet.
+- The Apps Script source still needs to be copied/imported into the live Google Apps Script project, Script Properties configured, and end-to-end run tested. The latest code supports Gemini → OpenAI image failover and Google Cloud TTS podcast generation, but Render secrets and the actual Apps Script deployment still need configuration and end-to-end verification.
