@@ -5,6 +5,7 @@ const SITE_ORIGIN = process.env.CORS_ORIGIN || "https://agyan360.onrender.com";
 const GEMINI_KEY = process.env.GEMINI_API_KEY || "";
 const FACTCHECK_KEY = process.env.GOOGLE_FACT_CHECK_API_KEY || "";
 const IMAGE_TOKEN = process.env.AGYAN360_AUTOMATION_TOKEN || "";
+const OPENAI_KEY = process.env.OPENAI_API_KEY || "";
 const MAX_BODY = 24 * 1024 * 1024;
 const counters = new Map();
 
@@ -170,15 +171,58 @@ async function generateImage(body) {
   const prompt = String(body.prompt || "").trim();
   if (prompt.length < 20 || prompt.length > 4000) throw Object.assign(new Error("Image prompt 20 से 4,000 अक्षरों के बीच होना चाहिए।"), { status: 400 });
   const safePrompt = "Create an original 16:9 editorial illustration for a Hindi news website. It is an illustration, not documentary evidence or a real photograph of an event. Do not invent real people, official insignia, readable text, logos or watermarks. Avoid graphic violence. " + prompt;
-  const data = await gemini("gemini-3.1-flash-image", [{ text: safePrompt }], true);
-  const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
-  let image = null;
-  for (const part of parts) {
-    if (part.inlineData && part.inlineData.data) image = part.inlineData;
-    if (part.inline_data && part.inline_data.data) image = part.inline_data;
+  const failures = [];
+  if (GEMINI_KEY) {
+    try {
+      const data = await gemini("gemini-3.1-flash-image", [{ text: safePrompt }], true);
+      const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
+      let image = null;
+      for (const part of parts) {
+        if (part.inlineData && part.inlineData.data) image = part.inlineData;
+        if (part.inline_data && part.inline_data.data) image = part.inline_data;
+      }
+      if (!image) throw new Error("Gemini image output missing.");
+      return { mimeType: image.mimeType || image.mime_type || "image/png", imageBase64: image.data, model: "gemini-3.1-flash-image", provider: "Gemini" };
+    } catch (e) { failures.push("Gemini: " + e.message); }
   }
-  if (!image) throw Object.assign(new Error("Gemini image output missing."), { status: 502 });
-  return { mimeType: image.mimeType || image.mime_type || "image/png", imageBase64: image.data, model: "gemini-3.1-flash-image" };
+  if (OPENAI_KEY) {
+    try {
+      const r = await fetch("https://api.openai.com/v1/images/generations", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + OPENAI_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", prompt: safePrompt, size: "1536x1024", quality: "low", n: 1 }),
+        signal: AbortSignal.timeout(120000)
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((data.error && data.error.message) || ("OpenAI image HTTP " + r.status));
+      const encoded = data.data && data.data[0] && data.data[0].b64_json;
+      if (!encoded) throw new Error("OpenAI image output missing.");
+      return { mimeType: "image/png", imageBase64: encoded, model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", provider: "OpenAI" };
+    } catch (e) { failures.push("OpenAI: " + e.message); }
+  }
+  throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
+}
+async function generateAudio(body) {
+  if (!OPENAI_KEY) throw Object.assign(new Error("OPENAI_API_KEY Render backend में सेट नहीं है।"), { status: 503, code: "OPENAI_API_KEY_MISSING" });
+  const text = String(body.text || "").trim();
+  if (text.length < 80 || text.length > 24000) throw Object.assign(new Error("Podcast narration 80 से 24,000 अक्षरों के बीच होनी चाहिए।"), { status: 400 });
+  const chunks = text.match(/[\\s\\S]{1,3800}/g) || [];
+  const audioParts = [];
+  for (const chunk of chunks) {
+    const r = await fetch("https://api.openai.com/v1/audio/speech", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + OPENAI_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "gpt-4o-mini-tts", voice: body.voice || "coral", input: chunk, instructions: "Speak clearly in natural Hindi. Use a warm, professional news-podcast presenter style. Pronounce names and numbers carefully." }),
+      signal: AbortSignal.timeout(120000)
+    });
+    if (!r.ok) {
+      const detail = await r.text();
+      throw Object.assign(new Error("OpenAI TTS HTTP " + r.status + ": " + detail.slice(0, 300)), { status: 502 });
+    }
+    audioParts.push(Buffer.from(await r.arrayBuffer()));
+  }
+  const audio = Buffer.concat(audioParts);
+  return { mimeType: "audio/mpeg", audioBase64: audio.toString("base64"), format: "mp3", provider: "OpenAI", chunks: chunks.length };
 }
 const app = http.createServer(async function (req, res) {
   cors(req, res);
@@ -188,17 +232,17 @@ const app = http.createServer(async function (req, res) {
     return reply(res, 200, {
       ok: true,
       service: "agyan360-fact-check-api",
-      configured: { gemini: Boolean(GEMINI_KEY), googleFactCheck: Boolean(FACTCHECK_KEY), imageAutomationToken: Boolean(IMAGE_TOKEN) },
+      configured: { gemini: Boolean(GEMINI_KEY), googleFactCheck: Boolean(FACTCHECK_KEY), imageAutomationToken: Boolean(IMAGE_TOKEN), openai: Boolean(OPENAI_KEY) },
       capabilities: {
         textFactCheck: Boolean(FACTCHECK_KEY),
         urlFactCheck: Boolean(FACTCHECK_KEY),
         imageFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
         videoFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
-        newsImageGeneration: Boolean(GEMINI_KEY && IMAGE_TOKEN)
+        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN), podcastAudioGeneration: Boolean(OPENAI_KEY && IMAGE_TOKEN)
       }
     });
   }
-  if (req.method !== "POST" || (url.pathname !== "/api/fact-check" && url.pathname !== "/api/generate-image")) return reply(res, 404, { error: "Not found" });
+  if (req.method !== "POST" || (url.pathname !== "/api/fact-check" && url.pathname !== "/api/generate-image" && url.pathname !== "/api/generate-audio")) return reply(res, 404, { error: "Not found" });
   if (!allowRate(req)) return reply(res, 429, { error: "Too many requests. Try again later." });
   try {
     const body = await readJson(req);
