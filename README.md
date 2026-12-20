@@ -1,6 +1,6 @@
 # अGyan360 News
 
-Free-first Hindi news frontend for WordPress.com site agyan360.wordpress.com.
+Free-first Hindi newsroom frontend for WordPress.com site agyan360.wordpress.com. Supports AI explainers, main hard news and live updates.
 
 ## Live components
 
@@ -58,3 +58,9 @@ See api/README.md for endpoints and configuration.
 ## Editorial safety
 
 Google News RSS is used for story discovery only. RSS titles and snippets are not sufficient evidence for a long-form news report. Do not invent missing facts, quotes, figures or background. Attribute and link source publications, and write original summaries rather than reproducing full copyrighted articles.
+
+
+## Latest combined newsroom source
+- Apps Script: `apps-script/Agyan360_Newsroom_Autopilot.gs` (combined AI + Hard/Live News, AI image generation, WordPress publish, Sheets log, optional Telegram).
+- Full current scope and deployment checklist: `NEWSROOM_AUTOMATION_STATUS.md`.
+- The Apps Script source still needs to be copied/imported into the live Google Apps Script project, Script Properties configured, and end-to-end run tested. The Render image API is missing `GEMINI_API_KEY` and `AGYAN360_AUTOMATION_TOKEN` at last check, so AI image generation is not live yet.
