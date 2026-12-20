@@ -79,7 +79,7 @@
       "typeVersion": 1.2,
       "position": [
         496,
-        224
+        0
       ]
     },
     {
@@ -93,7 +93,7 @@
       "type": "n8n-nodes-base.removeDuplicates",
       "typeVersion": 2,
       "position": [
-        720,
+        832,
         224
       ]
     },
@@ -104,7 +104,7 @@
       "type": "n8n-nodes-base.limit",
       "typeVersion": 1,
       "position": [
-        944,
+        1056,
         224
       ]
     },
@@ -127,7 +127,7 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        752,
+        1264,
         0
       ]
     },
@@ -144,7 +144,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
       "typeVersion": 1,
       "position": [
-        816,
+        1328,
         448
       ],
       "credentials": {
@@ -164,7 +164,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        896,
+        1408,
         224
       ]
     },
@@ -198,7 +198,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1104,
+        1696,
         112
       ]
     },
@@ -221,7 +221,7 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        1376,
+        1968,
         160
       ],
       "credentials": {
@@ -255,7 +255,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1600,
+        2192,
         160
       ]
     },
@@ -284,7 +284,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1856,
+        2448,
         112
       ]
     },
@@ -317,7 +317,7 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        2080,
+        2672,
         224
       ]
     },
@@ -335,7 +335,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        2304,
+        2896,
         224
       ],
       "webhookId": "3ded2a37-2efb-43e8-a510-b54159d3b0c3",
@@ -376,8 +376,36 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        960,
+        1472,
         0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UClXAalunTPaX1YV185DWUeg",
+        "options": {}
+      },
+      "id": "a1b2c3d4-vaib-4f00-8f00-000000000001",
+      "name": "Read Vaibhav Sisinty YouTube RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "options": {}
+      },
+      "id": "a1b2c3d4-merge-4f00-8f00-000000000002",
+      "name": "Merge AI Feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        640,
+        224
       ]
     }
   ],
@@ -398,7 +426,7 @@
       "main": [
         [
           {
-            "node": "Read Hindi RSS Feed",
+            "node": "Read AI Topic RSS Feed",
             "type": "main",
             "index": 0
           }
@@ -544,6 +572,39 @@
         ],
         []
       ]
+    },
+    "Read AI Topic RSS Feed": {
+      "main": [
+        [
+          {
+            "node": "Merge AI Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Vaibhav Sisinty YouTube RSS": {
+      "main": [
+        [
+          {
+            "node": "Merge AI Feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge AI Feeds": {
+      "main": [
+        [
+          {
+            "node": "Skip Already Posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -563,9 +624,11 @@
         "535baaa5-9e30-4b8e-bbbd-030c9c73d00e",
         "b179ee17-7633-4ad9-8ea6-25c8239ff2fb",
         "727286c1-64e7-45bb-99a4-7dbb45f1d7a3",
-        "305bafa2-dbeb-4415-94d1-b1c027f54c69"
+        "305bafa2-dbeb-4415-94d1-b1c027f54c69",
+        "a1b2c3d4-vaib-4f00-8f00-000000000001",
+        "a1b2c3d4-merge-4f00-8f00-000000000002"
       ],
-      "description": "Searches AI topic RSS every 80 minutes, removes previously seen links, and processes one candidate per run."
+      "description": "Combines AI-topic RSS discovery with Vaibhav Sisinty's public YouTube channel RSS, deduplicates links, and keeps one candidate per 80-minute run."
     },
     {
       "id": "29ec72ae-57cd-45be-9d27-233db1f3d3b1",
