@@ -40,3 +40,14 @@ RSS headlines/snippets are discovery leads, not sufficient proof for every detai
 
 ## Deployment
 The repository is `deep4labs/Hindi-News-Auto-publish`; Render static site is `https://agyan360.onrender.com`. GitHub commits, Render deployment, Apps Script activation, and a successful live test are separate milestones.
+
+## Image API failover and podcast audio — implementation added
+- Image API provider order: Gemini image model first, OpenAI Image API fallback when `OPENAI_API_KEY` is configured.
+- If both image providers fail, the Apps Script flow logs the image error and continues with a text-only WordPress draft (`imageRequired:false`).
+- New protected endpoint: `POST /api/generate-audio`.
+- Podcast audio provider: Google Cloud Text-to-Speech, Hindi `hi-IN-Standard-A` by default. Long narration is split into UTF-8-safe chunks, returned as MP3, uploaded to WordPress media, and embedded as an audio player/download link in the article draft.
+- Required Render secret: `GOOGLE_TTS_SERVICE_ACCOUNT_JSON` (complete service-account JSON). Enable Cloud Text-to-Speech API and billing; grant the service account permission to call the API. Optional `GOOGLE_TTS_VOICE`.
+- Optional image fallback secret: `OPENAI_API_KEY`. Existing `GEMINI_API_KEY` remains primary image provider.
+- Required shared secret: `AGYAN360_AUTOMATION_TOKEN` on Render and Apps Script.
+- Not yet verified: Render deployment, secret configuration, live provider calls, WordPress media upload, audio playback, and importing the latest Apps Script file into the actual Google Apps Script project.
+- Audio is synthetic; the embedded player labels it as AI-generated. This is not yet a standalone podcast RSS feed or a separate podcast distribution submission.
