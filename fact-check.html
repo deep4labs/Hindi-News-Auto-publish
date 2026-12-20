@@ -1,41 +1,257 @@
 <!doctype html>
 <html lang="hi">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#142b45">
-<meta name="description" content="अGyan360 Fact Check — वायरल दावों, तस्वीरों, वीडियो और सोशल मीडिया पोस्ट की जाँच सेवा।">
+<meta name="description" content="अGyan360 Fact Check — दावों, तस्वीरों, वीडियो और सोशल पोस्ट में पहले से प्रकाशित तथ्य-जाँच रिपोर्ट खोजें।">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://agyan360.onrender.com/fact-check.html">
 <title>अGyan360 Fact Check | दावा जाँचें</title>
 <style>
-:root{--navy:#142b45;--gold:#c8a45c;--paper:#f5f2eb;--card:#fff;--ink:#172638;--muted:#687687;--line:#e5dfd3}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 Georgia,"Noto Serif Devanagari",serif}.wrap{width:min(850px,calc(100% - 30px));margin:auto}.top{background:var(--navy);color:#fff;padding:16px 0}.top a{color:#f0d18b;text-decoration:none}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;margin:26px 0;box-shadow:0 12px 32px rgba(20,43,69,.07)}h1{margin:0 0 8px;font-size:clamp(27px,5vw,38px)}.muted{color:var(--muted)}.notice{background:#fff5df;border:1px solid #e5c98f;border-radius:8px;padding:13px;color:#61491f;margin:18px 0}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab{border:1px solid var(--line);background:#fff;padding:9px 13px;border-radius:6px;cursor:pointer}.tab[aria-pressed=true]{background:var(--navy);color:#fff}.panel{display:none}.panel.active{display:block}label{display:block;font-weight:bold;margin:12px 0 6px}textarea,input[type=url],input[type=file]{width:100%;padding:12px;border:1px solid #cfc8bb;border-radius:6px;background:#fff;font:inherit}textarea{min-height:145px;resize:vertical}.hint{font-size:13px;color:var(--muted)}.btn{display:inline-block;background:var(--navy);color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;border:0;margin-top:14px}.disabled{opacity:.55;cursor:not-allowed}.back{display:inline-block;margin:14px 0;color:var(--navy)}footer{padding:10px 0 35px;font-size:13px;color:var(--muted)}
+:root{--navy:#142b45;--gold:#c8a45c;--paper:#f5f2eb;--card:#fff;--ink:#172638;--muted:#687687;--line:#e5dfd3;--red:#a92c36;--green:#286746}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 Georgia,"Noto Serif Devanagari",serif}
+.wrap{width:min(920px,calc(100% - 30px));margin:auto}
+.top{background:var(--navy);color:#fff;padding:16px 0}
+.top a{color:#f0d18b;text-decoration:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;margin:24px 0;box-shadow:0 12px 32px rgba(20,43,69,.07)}
+h1{margin:0 0 8px;font-size:clamp(27px,5vw,38px)}
+h2{font-size:21px;margin:0 0 12px}
+.muted{color:var(--muted)}
+.notice{background:#fff5df;border:1px solid #e5c98f;border-radius:8px;padding:13px;color:#61491f;margin:16px 0}
+.status{border-radius:8px;padding:11px 13px;margin:14px 0;background:#eef3f6;color:#334b5b;font-size:14px}
+.status.good{background:#edf7f0;color:#23583b}
+.status.bad{background:#fff0ee;color:#7d2d24}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.tab{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:6px;cursor:pointer;font:inherit}
+.tab[aria-pressed=true]{background:var(--navy);color:#fff}
+.panel{display:none}
+.panel.active{display:block}
+label{display:block;font-weight:bold;margin:12px 0 6px}
+textarea,input[type=url],input[type=file]{width:100%;padding:12px;border:1px solid #cfc8bb;border-radius:6px;background:#fff;font:inherit;color:var(--ink)}
+textarea{min-height:125px;resize:vertical}
+.hint{font-size:13px;color:var(--muted)}
+.btn{display:inline-block;background:var(--navy);color:#fff;padding:11px 18px;border-radius:6px;border:0;margin-top:16px;font:700 14px Arial,sans-serif;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:wait}
+.result{border:1px solid var(--line);background:#fff;border-radius:9px;padding:15px;margin:12px 0}
+.result h3{margin:0 0 6px;font-size:17px}
+.result p{margin:5px 0;color:#526274;font-size:14px}
+.rating{display:inline-block;background:#f5f0e5;color:#604a24;border-radius:5px;padding:4px 8px;font-size:13px;margin:4px 0}
+.result a{color:#922b36;font-weight:bold;overflow-wrap:anywhere}
+footer{padding:10px 0 35px;font-size:13px;color:var(--muted)}
+@media(max-width:560px){.card{padding:16px}.tabs{gap:6px}.tab{padding:8px 10px;font-size:14px}.btn{width:100%}}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap"><strong>अGyan360 · FACT CHECK</strong><div><a href="./">← मुख्य वेबसाइट पर लौटें</a></div></div></header>
 <main class="wrap">
 <section class="card">
-<div class="muted">तथ्य-जाँच सेवा</div><h1>किसी दावे की जाँच करें</h1>
-<p class="muted">किसी वायरल संदेश, खबर, तस्वीर, वीडियो या सोशल मीडिया पोस्ट की सत्यता समझने में मदद के लिए यह सेवा तैयार की जा रही है।</p>
-<div class="notice"><strong>सेवा अभी निर्माणाधीन है।</strong> इस पेज पर अभी कोई फाइल या दावा सबमिट नहीं होता और कोई सत्यापन परिणाम तैयार नहीं किया जाता। वास्तविक जाँच इंजन और प्रमाण-स्रोत जोड़ने के बाद ही सबमिशन चालू होगा।</div>
+<div class="muted">दावे और प्रकाशित fact-check रिपोर्टें</div>
+<h1>किसी दावे की जाँच करें</h1>
+<p class="muted">Text, Image, Video या Social Post/URL दें। सिस्टम मीडिया से स्पष्ट दावे निकालकर पहले से प्रकाशित fact-check रिपोर्टें खोजेगा।</p>
+<div id="apiStatus" class="status">Fact Check सेवा से संपर्क हो रहा है…</div>
+<div class="notice"><strong>जाँच की सीमा:</strong> रिपोर्ट में दिखने वाली रेटिंग संबंधित fact-check publisher की होगी, अGyan360 का नया verdict नहीं। कोई पुरानी रिपोर्ट न मिलने का अर्थ यह नहीं कि दावा सही है या गलत। परिणाम को मूल स्रोत खोलकर पढ़ें।</div>
+
 <div class="tabs" role="group" aria-label="जाँच का प्रकार">
 <button class="tab" type="button" data-tab="text" aria-pressed="true">Text</button>
 <button class="tab" type="button" data-tab="image" aria-pressed="false">Image</button>
 <button class="tab" type="button" data-tab="video" aria-pressed="false">Video</button>
 <button class="tab" type="button" data-tab="url" aria-pressed="false">Social Post / URL</button>
 </div>
-<div class="panel active" id="panel-text"><label for="claim">दावा या संदेश</label><textarea id="claim" placeholder="यहाँ वह दावा पेस्ट करें जिसकी जाँच करवानी है…" disabled></textarea></div>
-<div class="panel" id="panel-image"><label for="image">तस्वीर चुनें</label><input id="image" type="file" accept="image/*" disabled><p class="hint">Image upload अभी सक्रिय नहीं है।</p></div>
-<div class="panel" id="panel-video"><label for="video">वीडियो चुनें</label><input id="video" type="file" accept="video/*" disabled><p class="hint">Video upload अभी सक्रिय नहीं है।</p></div>
-<div class="panel" id="panel-url"><label for="posturl">सोशल मीडिया पोस्ट या वेबपेज URL</label><input id="posturl" type="url" placeholder="https://…" disabled><p class="hint">URL submission अभी सक्रिय नहीं है।</p></div>
-<button class="btn disabled" type="button" disabled>Fact Check Submit — जल्द उपलब्ध होगा</button>
-<p class="hint">जब सेवा शुरू होगी, रिपोर्ट में निष्कर्ष, जाँच की तारीख, विश्वसनीय स्रोतों के लिंक और सीमाएँ दी जाएँगी। बिना पर्याप्त प्रमाण के किसी दावे को सही या गलत घोषित नहीं किया जाएगा।</p>
+
+<form id="factForm">
+<div class="panel active" id="panel-text">
+<label for="claim">जाँचने वाला दावा</label>
+<textarea id="claim" placeholder="पूरा और स्पष्ट दावा यहाँ लिखें…" required></textarea>
+<p class="hint">एक बार में एक स्पष्ट दावा लिखें। नाम, तारीख और आँकड़े हों तो उन्हें शामिल करें।</p>
+</div>
+<div class="panel" id="panel-image">
+<label for="imageFile">तस्वीर चुनें</label>
+<input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp">
+<p class="hint">JPG, PNG या WEBP · अधिकतम 8 MB। सिस्टम तस्वीर में लिखे/दिखाए गए दावे पढ़ेगा और प्रकाशित fact-check रिपोर्टें खोजेगा।</p>
+<label for="imageContext">अतिरिक्त संदर्भ (वैकल्पिक)</label>
+<input id="imageContext" type="text" placeholder="यह तस्वीर कहाँ या किस दावे के साथ मिली">
+</div>
+<div class="panel" id="panel-video">
+<label for="videoFile">वीडियो चुनें</label>
+<input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm">
+<p class="hint">MP4, MOV या WEBM · अधिकतम 16 MB। सिस्टम स्पष्ट बोली/लिखी बातों से दावा निकालकर प्रकाशित fact-check रिपोर्टें खोजेगा।</p>
+<label for="videoContext">अतिरिक्त संदर्भ (वैकल्पिक)</label>
+<input id="videoContext" type="text" placeholder="वीडियो के बारे में संदर्भ">
+</div>
+<div class="panel" id="panel-url">
+<label for="postUrl">Social Post या Webpage URL</label>
+<input id="postUrl" type="url" placeholder="https://example.com/post">
+<label for="urlClaim">जाँचने वाला सटीक दावा</label>
+<textarea id="urlClaim" placeholder="URL में दिया गया दावा यहाँ पेस्ट करें…" required></textarea>
+<p class="hint">URL संदर्भ के लिए है। सही मिलान के लिए दावा भी लिखें; निजी या login वाले लिंक न भेजें।</p>
+</div>
+<button class="btn" id="submitBtn" type="submit">Fact Check शुरू करें</button>
+</form>
+<div id="results" aria-live="polite"></div>
 </section>
-<footer>© <span id="year"></span> अGyan360 · <a href="./">Home</a></footer>
+<footer>© <span id="year"></span> अGyan360 · <a href="./">मुख्य वेबसाइट</a></footer>
 </main>
 <script>
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id==="panel-"+b.dataset.tab));}));
-document.getElementById("year").textContent=new Date().getFullYear();
+const API_BASE = "https://agyan360-factcheck-api.onrender.com";
+const byId = function (id) { return document.getElementById(id); };
+let activeType = "text";
+
+function setStatus(message, kind) {
+  const box = byId("apiStatus");
+  box.textContent = message;
+  box.className = "status" + (kind ? " " + kind : "");
+}
+function make(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+function addSafeLink(parent, value, label) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("unsafe");
+    const a = make("a", "", label || value);
+    a.href = url.toString();
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    parent.appendChild(a);
+  } catch (_) {
+    parent.appendChild(make("span", "", label || "Link उपलब्ध नहीं"));
+  }
+}
+async function loadHealth() {
+  try {
+    const response = await fetch(API_BASE + "/healthz", { cache: "no-store" });
+    if (!response.ok) throw new Error("API status " + response.status);
+    const data = await response.json();
+    if (!data.ok) throw new Error("API health check failed");
+    const missing = [];
+    if (!data.configured.googleFactCheck) missing.push("Google Fact Check API key");
+    if (!data.configured.gemini) missing.push("Gemini API key");
+    if (!data.configured.imageAutomationToken) missing.push("image automation token");
+    if (missing.length) {
+      setStatus("Backend online है, लेकिन configuration अधूरी है: " + missing.join(", ") + "। Render Environment में keys जोड़नी बाकी हैं।", "bad");
+    } else {
+      setStatus("Fact Check backend online है और आवश्यक API configuration मौजूद है।", "good");
+    }
+  } catch (error) {
+    setStatus("Fact Check backend से संपर्क नहीं हो पा रहा। Render deployment और API service जाँचें। विवरण: " + error.message, "bad");
+  }
+}
+function currentPanel() {
+  return byId("panel-" + activeType);
+}
+function readFileAsBase64(file) {
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      const value = String(reader.result || "");
+      const comma = value.indexOf(",");
+      if (comma < 0) reject(new Error("File read नहीं हो पाई।"));
+      else resolve(value.slice(comma + 1));
+    };
+    reader.onerror = function () { reject(new Error("File read नहीं हो पाई।")); };
+    reader.readAsDataURL(file);
+  });
+}
+function showResult(data) {
+  const root = byId("results");
+  root.replaceChildren();
+  const heading = make("h2", "", "जाँच के परिणाम");
+  root.appendChild(heading);
+  root.appendChild(make("p", "muted", "जाँच समय: " + new Date(data.checkedAt).toLocaleString("hi-IN")));
+  if (data.submittedUrl) {
+    const source = make("p", "muted", "दिया गया स्रोत: ");
+    addSafeLink(source, data.submittedUrl, data.submittedUrl);
+    root.appendChild(source);
+  }
+  (data.claims || []).forEach(function (claim) {
+    root.appendChild(make("p", "muted", "निकाला गया दावा: " + claim));
+  });
+  root.appendChild(make("p", "", data.explanation || ""));
+  const reviews = Array.isArray(data.reviews) ? data.reviews : [];
+  if (!reviews.length) {
+    root.appendChild(make("div", "notice", "कोई matching प्रकाशित fact-check रिपोर्ट नहीं मिली। इसे सही या गलत का फैसला न समझें।"));
+  }
+  reviews.forEach(function (review) {
+    const card = make("article", "result");
+    card.appendChild(make("h3", "", review.title || "Published fact-check"));
+    card.appendChild(make("p", "", "Publisher: " + (review.publisher || "जानकारी उपलब्ध नहीं")));
+    card.appendChild(make("span", "rating", "Publisher rating: " + (review.rating || "उपलब्ध नहीं")));
+    if (review.date) card.appendChild(make("p", "", "Review date: " + review.date));
+    if (review.matchedClaim) card.appendChild(make("p", "", "मिलता-जुलता दावा: " + review.matchedClaim));
+    if (review.url) {
+      const linkBox = make("p", "");
+      addSafeLink(linkBox, review.url, "मूल fact-check रिपोर्ट पढ़ें ↗");
+      card.appendChild(linkBox);
+    }
+    root.appendChild(card);
+  });
+  root.appendChild(make("p", "hint", data.limitation || ""));
+}
+document.querySelectorAll("[data-tab]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    activeType = button.dataset.tab;
+    document.querySelectorAll("[data-tab]").forEach(function (item) {
+      item.setAttribute("aria-pressed", String(item === button));
+    });
+    document.querySelectorAll(".panel").forEach(function (panel) {
+      panel.classList.toggle("active", panel.id === "panel-" + activeType);
+    });
+    byId("results").replaceChildren();
+  });
+});
+byId("factForm").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const button = byId("submitBtn");
+  const results = byId("results");
+  button.disabled = true;
+  button.textContent = "जाँच चल रही है…";
+  results.replaceChildren(make("p", "status", "दावा निकालकर प्रकाशित fact-check रिपोर्टें खोजी जा रही हैं…"));
+  try {
+    const body = { type: activeType };
+    if (activeType === "text") {
+      body.claim = byId("claim").value.trim();
+    } else if (activeType === "url") {
+      body.url = byId("postUrl").value.trim();
+      body.claim = byId("urlClaim").value.trim();
+    } else {
+      let file;
+      let context = "";
+      if (activeType === "image") {
+        file = byId("imageFile").files[0];
+        context = byId("imageContext").value.trim();
+      } else {
+        file = byId("videoFile").files[0];
+        context = byId("videoContext").value.trim();
+      }
+      if (!file) throw new Error("पहले file चुनें।");
+      const max = activeType === "image" ? 8 * 1024 * 1024 : 16 * 1024 * 1024;
+      if (file.size > max) throw new Error("File size limit से बड़ी है।");
+      body.mimeType = file.type;
+      body.mediaBase64 = await readFileAsBase64(file);
+      body.context = context;
+    }
+    const response = await fetch(API_BASE + "/api/fact-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Fact Check अनुरोध पूरा नहीं हुआ।");
+    showResult(data);
+  } catch (error) {
+    results.replaceChildren(make("div", "notice", "जाँच पूरी नहीं हो सकी: " + error.message));
+  } finally {
+    button.disabled = false;
+    button.textContent = "Fact Check शुरू करें";
+  }
+});
+byId("year").textContent = new Date().getFullYear();
+loadHealth();
 </script>
-</body></html>
+</body>
+</html>
