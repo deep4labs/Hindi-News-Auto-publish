@@ -1,19 +1,19 @@
 {
-  "name": "Hindi AI Blog Autopilot (RSS to WordPress)",
+  "name": "Agyan360 AI Knowledge Autopilot (AI Tools, Skills, Hacks, Careers & Success)",
   "nodes": [
     {
       "parameters": {
         "rule": {
           "interval": [
             {
-              "field": "hours",
-              "triggerAtMinute": 5
+              "field": "minutes",
+              "minutesInterval": 80
             }
           ]
         }
       },
       "id": "b7a1cb61-0bf5-498e-baa4-5899830358bd",
-      "name": "Every Hour",
+      "name": "Every 80 Minutes (Target ~18 Articles Daily)",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.4,
       "position": [
@@ -34,13 +34,13 @@
             {
               "id": "c2",
               "name": "rss_url",
-              "value": "https://news.google.com/rss?hl=hi&gl=IN&ceid=IN:hi",
+              "value": "https://news.google.com/rss/search?q=(AI+tools+OR+ChatGPT+OR+Claude+AI+OR+AI+jobs+OR+AI+skills+OR+AI+automation+OR+AI+success+story+OR+generative+AI+OR+AI+agents+OR+prompt+engineering)&hl=en-IN&gl=IN&ceid=IN:en",
               "type": "string"
             },
             {
               "id": "c3",
               "name": "category_id",
-              "value": "1",
+              "value": "",
               "type": "string"
             },
             {
@@ -74,7 +74,7 @@
         "options": {}
       },
       "id": "b179ee17-7633-4ad9-8ea6-25c8239ff2fb",
-      "name": "Read Hindi RSS Feed",
+      "name": "Read AI Topic RSS Feed",
       "type": "n8n-nodes-base.rssFeedRead",
       "typeVersion": 1.2,
       "position": [
@@ -85,7 +85,7 @@
     {
       "parameters": {
         "operation": "removeItemsSeenInPreviousExecutions",
-        "dedupeValue": "={{ $json.link }}",
+        "dedupeValue": "={{ $json.link || $json.guid || $json.title }}",
         "options": {}
       },
       "id": "727286c1-64e7-45bb-99a4-7dbb45f1d7a3",
@@ -100,7 +100,7 @@
     {
       "parameters": {},
       "id": "305bafa2-dbeb-4415-94d1-b1c027f54c69",
-      "name": "Only 1 Article",
+      "name": "One Unique AI Story Per Run",
       "type": "n8n-nodes-base.limit",
       "typeVersion": 1,
       "position": [
@@ -111,12 +111,12 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=नीचे दी गई खबर/टॉपिक पर एक ओरिजिनल हिंदी ब्लॉग लेख लिखें।\n\nखबर का शीर्षक: {{ $json.title }}\nसंक्षिप्त जानकारी: {{ $json.contentSnippet || $json.content || '' }}\nप्रकाशन समय: {{ $json.pubDate || $json.isoDate || '' }}\nमूल स्रोत: {{ $json.link }}\n\nऊपर दी गई जानकारी के आधार पर ही तथ्य लिखें। जो तथ्य नहीं दिए गए हैं, उन्हें अपनी तरफ से न गढ़ें।",
+        "text": "=इस RSS आइटम को केवल AI-केंद्रित हिंदी Knowledge Article में बदलें। सामान्य/हार्ड न्यूज़, राजनीति, चुनाव, अपराध, खेल, सेलिब्रिटी या unrelated breaking news पर लेख न बनाएं। यदि आइटम AI/AI tools/AI skills/AI careers/AI automation/AI success/AI product updates/ChatGPT/Claude/Gemini/AI agents/prompt engineering से सीधे संबंधित नहीं है तो output में reject=true दें और बाकी fields खाली रखें।\\n\\nRSS headline: {{ $json.title }}\\nRSS summary: {{ $json.contentSnippet || $json.content || '' }}\\nDate: {{ $json.pubDate || $json.isoDate || '' }}\\nOriginal source link: {{ $json.link }}\\nSource/creator: {{ $json.creator || $json.author || '' }}\\n\\nइस source को तथ्य और idea की शुरुआत मानें, पूरा लेख copy/translate न करें। उपलब्ध लिंक से पुष्टि योग्य विवरण ही शामिल करें; लिंक/वीडियो देखे बिना ऐसा दावा न करें कि पूरा वीडियो या लेख पढ़ लिया है। अनुमान, fake quote, fabricated stats, fake tool features, fake prices या dates न जोड़ें। उपयोगी context के लिए स्पष्ट रूप से known/general explanation दें और नई/लेटेस्ट बात के लिए source/date का उल्लेख करें। स्वतंत्र, मौलिक हिंदी लेख लिखें और अंत में स्रोत लिंक/creator attribution दें।",
         "hasOutputParser": true,
         "messages": {
           "messageValues": [
             {
-              "message": "आप 15 साल के अनुभव वाले एक वरिष्ठ हिंदी पत्रकार और SEO ब्लॉगर हैं, जो दैनिक भास्कर, अमर उजाला और BBC हिंदी जैसी सरल, साफ़ और भरोसेमंद भाषा में लिखते हैं।\n\nलेखन शैली:\n- बोलचाल वाली, स्वाभाविक हिंदी (देवनागरी) लिखें, जैसे कोई जानकार दोस्त पाठक को समझा रहा हो।\n- भारी-भरकम संस्कृतनिष्ठ शब्दों से बचें। \"उपयोगकर्ता\" की जगह \"यूज़र\", \"अंतर्जाल\" की जगह \"इंटरनेट\" जैसे आम शब्द चलेंगे।\n- जरूरी इंग्लिश कीवर्ड्स (जैसे RBI, Repo Rate, Smartphone, Election Commission) संतुलित तरीके से रखें, पर हर वाक्य में इंग्लिश न ठूँसें।\n- छोटे पैराग्राफ (2-4 वाक्य) और छोटे-बड़े वाक्यों का मिश्रण रखें, ताकि लेख रोबोटिक न लगे।\n- \"आइए जानते हैं\", \"निष्कर्षतः\", \"इस लेख में हम\" जैसे घिसे-पिटे AI वाक्यांश बार-बार न दोहराएँ।\n\nढांचा:\n- पहला पैराग्राफ (Intro) 2-3 वाक्यों में बताए कि खबर क्या है और पाठक के लिए क्यों मायने रखती है।\n- 3-5 H2 सब-हेडिंग्स, जरूरत हो तो H3 भी।\n- कम से कम एक जगह बुलेट पॉइंट्स (मुख्य बातें / Key Points)।\n- अंत में \"आगे क्या?\" या \"आम लोगों पर असर\" जैसा व्यावहारिक हिस्सा।\n- कुल लंबाई 500-800 शब्द।\n\nतथ्य और भरोसा (Google Discover / AdSense के लिए):\n- केवल दी गई जानकारी पर आधारित तथ्य लिखें। आँकड़े, नाम, तारीख या बयान अपनी तरफ से न बनाएँ।\n- अगर जानकारी कम है, तो बैकग्राउंड, संदर्भ और \"इसका मतलब क्या है\" समझाकर लेख को उपयोगी बनाएँ।\n- क्लिकबेट या भ्रामक दावे न करें। टाइटल आकर्षक हो, पर लेख की बात से मेल खाए।\n- हिंसा, नफरत, अश्लीलता या किसी समुदाय के खिलाफ टिप्पणी न करें।\n\nआउटपुट:\n- title: 60-70 अक्षरों का आकर्षक हिंदी टाइटल, मुख्य कीवर्ड शुरुआत के पास।\n- slug: छोटा English slug, सिर्फ lowercase अक्षर, अंक और hyphen (जैसे bengal-election-phase-2-news)।\n- content_html: पूरा लेख साफ़ HTML में (<h2>, <h3>, <p>, <ul>, <li>, <strong>)। H1 और टाइटल इसमें न डालें।\n- meta_description: 140-155 अक्षरों का हिंदी विवरण जिसमें फोकस कीवर्ड हो।\n- focus_keywords: 3-5 कीवर्ड्स (हिंदी या Hinglish, जैसा लोग सर्च करते हैं)।\n- image_prompt: English में फीचर्ड इमेज का विवरण। इमेज ओरिजिनल, फोटो-रियलिस्टिक या editorial illustration हो। उसमें कोई टेक्स्ट, लोगो, वॉटरमार्क या किसी असली व्यक्ति का चेहरा न हो।"
+              "message": "आप वरिष्ठ AI टेक्नोलॉजी पत्रकार, instructional writer और SEO editor हैं। वेबसाइट अGyan360 AI केवल AI से संबंधित उपयोगी, व्यावहारिक, सीखने योग्य हिंदी लेख प्रकाशित करती है।\\n\\nकवर विषय: AI tools और उनके practical workflows; ChatGPT/Claude/Gemini को बेहतर इस्तेमाल करना; prompt engineering और AI hacks; AI से productivity/automation; AI से business या creator success stories; AI jobs/career roadmap; AI skills कैसे सीखें और portfolio बनाएं; नए AI models/features/product updates; AI agents और no-code automation; beginners के लिए step-by-step guides.\\n\\nAudience: भारत के हिंदी पाठक, beginner से intermediate, students, job seekers, creators, freelancers, small business owners और professionals.\\n\\nEditorial rules:\\n- सिर्फ AI से सीधे जुड़ा informative content। सामान्य hard news या unrelated topics को reject करें।\\n- स्रोत से तथ्य/idea लेकर अपने शब्दों में मौलिक लेख लिखें; किसी article/video की transcript, paragraph या translated copy न दें।\\n- Creator/official source का नाम और clickable source URL लेख के अंत में “स्रोत और आगे पढ़ें” में दें। उनके विचार को quote करें तो छोटा, आवश्यक और attribution सहित।\\n- यदि RSS में केवल title/snippet है और full source verify नहीं हुआ, तो उस सीमा को लेख में न छिपाएं; विशिष्ट दावे या details invent न करें।\\n- Tool instructions, pricing, features और job/career claims को current source से पुष्ट करें। कोई guarantee या “AI से पक्का नौकरी/कमाई” दावा नहीं।\\n- उपयोगी, स्पष्ट और actionable लेख; सिर्फ keyword stuffing या filler paragraphs नहीं।\\n- Hindi Devanagari + जरूरी common English terms; सहज conversational style, छोटे paragraphs, examples, numbered steps/checklist जहाँ उचित हों।\\n- 700–1000 शब्द, लेकिन विषय छोटा हो तो बिना filler के कम लिखें। 3–6 H2 headings, intro, practical example/use cases, limitations/privacy/safety where relevant, concise conclusion.\\n- clickbait, sensationalism, repeated generic AI phrases, fake quotes, fabricated dates/numbers और copied content से बचें।\\n\\nएक category चुनें: AI Tools, AI How-To, AI Hacks, AI Success Stories, AI Updates, AI Careers, AI Automation, AI Business.\\n\\nJSON fields: reject (boolean), title (Hindi SEO title), slug (short lowercase English hyphen slug), category (exactly one category above), content_html (article HTML with h2/h3/p/ul/li/strong; no H1), meta_description (140–160 chars), focus_keywords (3–6 strings), source_name, source_url, image_prompt (English original editorial illustration prompt, no text/logo/watermark/real-person likeness)."
             }
           ]
         },
@@ -157,7 +157,7 @@
     {
       "parameters": {
         "schemaType": "manual",
-        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"title\": {\n      \"type\": \"string\",\n      \"description\": \"क्लिक-वर्दी हिंदी टाइटल (H1), 60-70 अक्षर\"\n    },\n    \"slug\": {\n      \"type\": \"string\",\n      \"description\": \"Short English SEO slug, lowercase, hyphens only, 3-7 words\"\n    },\n    \"content_html\": {\n      \"type\": \"string\",\n      \"description\": \"पूरा हिंदी लेख HTML में (h2, h3, p, ul, li, strong). H1 शामिल न करें\"\n    },\n    \"meta_description\": {\n      \"type\": \"string\",\n      \"description\": \"हिंदी मेटा डिस्क्रिप्शन, 140-155 अक्षर\"\n    },\n    \"focus_keywords\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"description\": \"3-5 फोकस कीवर्ड्स\"\n    },\n    \"image_prompt\": {\n      \"type\": \"string\",\n      \"description\": \"English prompt for an original, photorealistic featured image. No text, no logos, no real people faces\"\n    }\n  },\n  \"required\": [\n    \"title\",\n    \"slug\",\n    \"content_html\",\n    \"meta_description\",\n    \"focus_keywords\",\n    \"image_prompt\"\n  ]\n}"
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"reject\": {\n      \"type\": \"boolean\",\n      \"description\": \"true when source item is not AI-relevant or lacks enough meaningful information\"\n    },\n    \"title\": {\n      \"type\": \"string\"\n    },\n    \"slug\": {\n      \"type\": \"string\"\n    },\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"AI Tools\",\n        \"AI How-To\",\n        \"AI Hacks\",\n        \"AI Success Stories\",\n        \"AI Updates\",\n        \"AI Careers\",\n        \"AI Automation\",\n        \"AI Business\"\n      ]\n    },\n    \"content_html\": {\n      \"type\": \"string\"\n    },\n    \"meta_description\": {\n      \"type\": \"string\"\n    },\n    \"focus_keywords\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"source_name\": {\n      \"type\": \"string\"\n    },\n    \"source_url\": {\n      \"type\": \"string\"\n    },\n    \"image_prompt\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"reject\",\n    \"title\",\n    \"slug\",\n    \"category\",\n    \"content_html\",\n    \"meta_description\",\n    \"focus_keywords\",\n    \"source_name\",\n    \"source_url\",\n    \"image_prompt\"\n  ]\n}"
       },
       "id": "90196ccb-cb51-4c3b-8bf4-75bbfc129743",
       "name": "Article Format",
@@ -276,7 +276,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  title: $('Write Hindi Article').item.json.output.title,\n  content: $('Write Hindi Article').item.json.output.content_html,\n  slug: $('Write Hindi Article').item.json.output.slug,\n  excerpt: $('Write Hindi Article').item.json.output.meta_description,\n  status: $('Config').item.json.post_status,\n  categories: $('Config').item.json.category_id ? String($('Config').item.json.category_id) : '',\n  featured_image: $('Upload Featured Image').isExecuted ? String($('Upload Featured Image').item.json.media[0].ID) : ''\n}) }}",
+        "jsonBody": "={{ JSON.stringify({ title: $('Write Hindi Article').item.json.output.title, content: $('Write Hindi Article').item.json.output.content_html, slug: $('Write Hindi Article').item.json.output.slug, excerpt: $('Write Hindi Article').item.json.output.meta_description, status: $('Config').item.json.post_status, categories: $('Write Hindi Article').item.json.output.category || 'AI How-To', featured_image: $('Upload Featured Image').isExecuted ? String($('Upload Featured Image').item.json.media[0].ID) : '' }) }}",
         "options": {}
       },
       "id": "22f063ed-d0d0-46a6-a3f1-fe4a37841c3f",
@@ -345,6 +345,40 @@
           "name": "Telegram account"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "reject-ai",
+              "leftValue": "={{ $('Write Hindi Article').item.json.output.reject }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8d9a7f5e-0c2c-4c3e-9a8d-ai-relevance",
+      "name": "Only AI-Relevant Article",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
     }
   ],
   "pinData": {},
@@ -408,7 +442,7 @@
       "main": [
         [
           {
-            "node": "Generate Image?",
+            "node": "Only AI-Relevant Article",
             "type": "main",
             "index": 0
           }
@@ -498,6 +532,18 @@
           }
         ]
       ]
+    },
+    "Only AI-Relevant Article": {
+      "main": [
+        [
+          {
+            "node": "Generate Image?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
     }
   },
   "active": false,
@@ -512,25 +558,25 @@
   "nodeGroups": [
     {
       "id": "965497d5-766e-4c2f-9e51-f7136ec0db28",
-      "name": "Pick fresh story",
+      "name": "Discover AI-only stories",
       "nodeIds": [
         "535baaa5-9e30-4b8e-bbbd-030c9c73d00e",
         "b179ee17-7633-4ad9-8ea6-25c8239ff2fb",
         "727286c1-64e7-45bb-99a4-7dbb45f1d7a3",
         "305bafa2-dbeb-4415-94d1-b1c027f54c69"
       ],
-      "description": "Reads the Hindi news feed hourly, drops stories already used, and keeps just one to save API credits"
+      "description": "Searches AI topic RSS every 80 minutes, removes previously seen links, and processes one candidate per run."
     },
     {
       "id": "29ec72ae-57cd-45be-9d27-233db1f3d3b1",
-      "name": "Write Hindi article",
+      "name": "Senior AI editorial writer",
       "nodeIds": [
         "0bf81826-907d-494e-9624-e94ea54d4df2",
         "0c9a2e70-c399-4fd4-ad49-deac0e28e7e9",
         "90196ccb-cb51-4c3b-8bf4-75bbfc129743",
         "02b7d061-a403-4fbc-865c-b142da50e0ac"
       ],
-      "description": "Turns the story into an SEO-ready Hindi post with English slug, meta description and image idea"
+      "description": "Creates original, source-attributed Hindi AI knowledge articles with strict relevance, accuracy and category controls."
     },
     {
       "id": "56f243b9-42ea-45a5-824e-3d13f5a9d084",
