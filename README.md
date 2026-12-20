@@ -23,18 +23,15 @@ Important limits:
 - Render API environment variables still need to be configured: GEMINI_API_KEY and GOOGLE_FACT_CHECK_API_KEY.
 - The browser never receives these API keys.
 
-## News image failover and podcast audio\n\n- Protected image API tries Gemini image generation first, then OpenAI Image API when `OPENAI_API_KEY` is configured.\n- Apps Script uploads the returned image to WordPress and attaches it as the featured image. If all image providers fail, the article draft can still be created without an image.\n- Protected podcast API uses Google Cloud Text-to-Speech to create Hindi MP3 audio. Apps Script uploads the MP3 to WordPress and embeds an audio player plus download link in the article draft.\n- Render secrets required: `OPENAI_API_KEY` (optional image fallback), `GOOGLE_TTS_SERVICE_ACCOUNT_JSON` (podcast), and existing `AGYAN360_AUTOMATION_TOKEN`. Enable Cloud Text-to-Speech and billing in Google Cloud; service account must have Text-to-Speech access.\n- Google Cloud Standard voices have a published monthly free allowance, but billing must still be enabled and usage beyond free quota can incur charges. See Google Cloud pricing.\n\n## AI news images — Apps Script connection
+## News image failover and podcast audio\n\n- Protected image API tries Gemini image generation first, then OpenAI Image API when `OPENAI_API_KEY` is configured.\n- Apps Script uploads the returned image to WordPress and attaches it as the featured image. If all image providers fail, the article draft can still be created without an image.\n- Protected podcast API uses Google Cloud Text-to-Speech to create Hindi MP3 audio. Apps Script uploads the MP3 to WordPress and embeds an audio player plus download link in the article draft.\n- Render secrets required: `OPENAI_API_KEY` (optional image fallback), `GOOGLE_TTS_SERVICE_ACCOUNT_JSON` (podcast), and existing `AGYAN360_AUTOMATION_TOKEN`. Enable Cloud Text-to-Speech and billing in Google Cloud; service account must have Text-to-Speech access.\n- Google Cloud Standard voices have a published monthly free allowance, but billing must still be enabled and usage beyond free quota can incur charges. See Google Cloud pricing.\n\n## AI news media workflow
 
-The backend contains a protected Gemini image-generation endpoint using the Gemini 3.1 Flash Image model selected in the earlier workflow. It is not yet connected to the live Apps Script publishing function.
+The current repository contains the protected image and podcast APIs plus the updated Apps Script caller:
+- News image generation tries Gemini first and OpenAI second when configured.
+- Podcast MP3 generation uses Google Cloud Text-to-Speech and uploads the audio to WordPress.
+- Apps Script embeds an audio player and MP3 download link into each draft when audio generation succeeds.
+- The Apps Script file in GitHub still must be copied into the actual Google Apps Script project; a GitHub commit does not update that project automatically.
 
-To complete automatic news images:
-1. Set GEMINI_API_KEY and AGYAN360_AUTOMATION_TOKEN in the API Render service.
-2. Set AGYAN360_API_URL and the same AGYAN360_AUTOMATION_TOKEN in Apps Script Script Properties.
-3. Merge the helper in api/GOOGLE_APPS_SCRIPT_IMAGE_INTEGRATION.md into the existing Apps Script function that publishes WordPress posts.
-4. Add the returned WordPress media ID as featured_image in the post request.
-5. Test one controlled article and confirm its image appears on Render.
-
-The Apps Script source itself is not stored in this GitHub repository, so the integration document is a merge guide, not a claim that the live script has already been edited.
+Configuration and setup steps are in `api/README.md` and `NEWSROOM_AUTOMATION_STATUS.md`.
 
 ## Render API service
 
