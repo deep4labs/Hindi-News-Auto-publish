@@ -1,0 +1,8 @@
+{
+  "name": "agyan360-fact-check-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agyan360 Fact Check and Gemini editorial image API",
+  "scripts": { "start": "node server.js", "check": "node --check server.js" },
+  "engines": { "node": ">=20" }
+}
