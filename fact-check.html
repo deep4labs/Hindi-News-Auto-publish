@@ -82,7 +82,7 @@ footer{padding:10px 0 35px;font-size:13px;color:var(--muted)}
 </div>
 <div class="panel" id="panel-url">
 <label for="postUrl">Social Post या Webpage URL</label>
-<input id="postUrl" type="url" placeholder="https://example.com/post">
+<input id="postUrl" type="url" placeholder="https://example.com/post" required>
 <label for="urlClaim">जाँचने वाला सटीक दावा</label>
 <textarea id="urlClaim" placeholder="URL में दिया गया दावा यहाँ पेस्ट करें…" required></textarea>
 <p class="hint">URL संदर्भ के लिए है। सही मिलान के लिए दावा भी लिखें; निजी या login वाले लिंक न भेजें।</p>
@@ -128,12 +128,13 @@ async function loadHealth() {
     if (!response.ok) throw new Error("API status " + response.status);
     const data = await response.json();
     if (!data.ok) throw new Error("API health check failed");
-    const missing = [];
-    if (!data.configured.googleFactCheck) missing.push("Google Fact Check API key");
-    if (!data.configured.gemini) missing.push("Gemini API key");
-    if (!data.configured.imageAutomationToken) missing.push("image automation token");
-    if (missing.length) {
-      setStatus("Backend online है, लेकिन configuration अधूरी है: " + missing.join(", ") + "। Render Environment में keys जोड़नी बाकी हैं।", "bad");
+    const missingFactCheck = [];
+    if (!data.configured.googleFactCheck) missingFactCheck.push("Google Fact Check API key");
+    if (!data.configured.gemini) missingFactCheck.push("Gemini API key");
+    if (missingFactCheck.length) {
+      setStatus("Backend online है, लेकिन Fact Check के लिए ये keys बाकी हैं: " + missingFactCheck.join(", ") + "। इन्हें Render Environment में जोड़ें।", "bad");
+    } else if (!data.configured.imageAutomationToken) {
+      setStatus("Text और media Fact Check की API configuration मौजूद है। Automatic news images के लिए Apps Script automation token और integration अभी बाकी है।", "good");
     } else {
       setStatus("Fact Check backend online है और आवश्यक API configuration मौजूद है।", "good");
     }
