@@ -287,9 +287,9 @@ const app = http.createServer(async function (req, res) {
   if (!allowRate(req)) return reply(res, 429, { error: "Too many requests. Try again later." });
   try {
     const body = await readJson(req);
-    if (url.pathname === "/api/generate-image") {
-      if (!IMAGE_TOKEN || req.headers["x-agyan360-token"] !== IMAGE_TOKEN) return reply(res, 401, { error: "Image automation is not authorized." });
-      return reply(res, 200, await generateImage(body));
+    if (url.pathname === "/api/generate-image" || url.pathname === "/api/generate-audio") {
+      if (!IMAGE_TOKEN || req.headers["x-agyan360-token"] !== IMAGE_TOKEN) return reply(res, 401, { error: "Media automation is not authorized." });
+      return reply(res, 200, url.pathname === "/api/generate-image" ? await generateImage(body) : await generateAudio(body));
     }
     return reply(res, 200, await factCheck(body));
   } catch (err) {
