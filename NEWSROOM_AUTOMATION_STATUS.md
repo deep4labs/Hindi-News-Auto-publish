@@ -11,7 +11,8 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 ## Repairs committed to main
 
 - Fixed the duplicate-check bug: Script Properties are iterated with `Object.keys(getProperties())`.
-- Added a source-quality gate: the publisher and source URL must be present, the RSS summary must be at least 260 characters, and social-platform sources are rejected.
+- Added a source-quality gate: publisher name and direct publisher URL must be present, the cleaned RSS summary must be at least 140 characters, and social-platform sources are rejected. The earlier 260-character threshold was too strict for many RSS feeds.
+- Added per-feed FEED_SCAN diagnostics: fetched, accepted, duplicate, rejected-for-source-quality, blocked, and missing-URL counts. These rows show why a run reaches NO_ITEMS.
 - Reworked the Hindi writing prompt to reject promotional teasers and thin source material, and to avoid generic filler and unsupported claims.
 - Corrected the Telegram numeric chat-ID regex and actual newline characters in messages.
 - Added explicit `startAutoRun()` and `stopAutoRun()` controls. Scheduling is off by default; the 80-minute trigger is only created when `AUTO_RUN_ENABLED=true`.
