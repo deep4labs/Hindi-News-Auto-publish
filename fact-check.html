@@ -145,6 +145,17 @@ async function loadHealth() {
 function currentPanel() {
   return byId("panel-" + activeType);
 }
+function syncRequiredFields() {
+  const requiredByType = {
+    text: ["claim"],
+    image: ["imageFile"],
+    video: ["videoFile"],
+    url: ["postUrl", "urlClaim"]
+  };
+  ["claim", "imageFile", "videoFile", "postUrl", "urlClaim"].forEach(function (id) {
+    byId(id).required = requiredByType[activeType].indexOf(id) !== -1;
+  });
+}
 function readFileAsBase64(file) {
   return new Promise(function (resolve, reject) {
     const reader = new FileReader();
@@ -196,6 +207,7 @@ function showResult(data) {
 document.querySelectorAll("[data-tab]").forEach(function (button) {
   button.addEventListener("click", function () {
     activeType = button.dataset.tab;
+    syncRequiredFields();
     document.querySelectorAll("[data-tab]").forEach(function (item) {
       item.setAttribute("aria-pressed", String(item === button));
     });
@@ -205,6 +217,7 @@ document.querySelectorAll("[data-tab]").forEach(function (button) {
     byId("results").replaceChildren();
   });
 });
+syncRequiredFields();
 byId("factForm").addEventListener("submit", async function (event) {
   event.preventDefault();
   const button = byId("submitBtn");
