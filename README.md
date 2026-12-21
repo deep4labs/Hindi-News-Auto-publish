@@ -9,7 +9,7 @@ RSS discovery → publisher article fetch → source extraction → Hindi draft 
 - Current Apps Script entry point: `apps-script/Agyan360_Newsroom_Autopilot.gs`.
 - AI text provider order: Groq (`openai/gpt-oss-120b`) → Gemini (`gemini-3.8-flash`) → OpenRouter. A provider is skipped when its key is not configured.
 - RSS feeds are fetched in a parallel batch; transient HTTP 429/5xx responses receive one retry. Each feed has its own diagnostic row.
-- Direct publisher RSS feeds are tried before Google News redirect links. Google News resolver HTTP 429 activates a 30-minute cooldown for Google News links only.
+- Candidates are processed by publication timestamp (newest first); a direct publisher URL wins only when publication times tie. Google News resolver HTTP 429 activates a 30-minute cooldown for Google News links only.
 - The publisher article page is fetched. Article text is extracted from JSON-LD `articleBody` or article/main HTML. Source text shorter than 700 characters is rejected.
 - The AI prompt protects chronology, quotes, legal/official status, disputed claims and material outcomes. It must not invent facts or change the meaning of actions.
 - A conservative source-number check compares numbers in the generated title, slug, meta description and article body with numbers present in the publisher headline/date/article text. This is a consistency safeguard, not independent proof that the publisher's data is true.
