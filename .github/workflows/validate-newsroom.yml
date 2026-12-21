@@ -22,7 +22,10 @@ jobs:
         run: |
           node <<'NODE'
           const assert = require('node:assert/strict');
-          const { app } = require('./api/server.js');
+          const { app, secureTokenMatch } = require('./api/server.js');
+          assert.equal(secureTokenMatch('unit-test-secret', 'unit-test-secret'), true);
+          assert.equal(secureTokenMatch('unit-test-secret', 'unit-test-secreT'), false);
+          assert.equal(secureTokenMatch('', 'unit-test-secret'), false);
 
           function inlineScripts(html) {
             return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -263,6 +266,19 @@ jobs:
               unsafeHtmlRejected = String(error).includes('Unsupported HTML element');
             }
             if (!unsafeHtmlRejected) throw new Error('Unsafe SVG markup was not rejected.');
+            const unsafeAttributes = [
+              safeArticle.content_html.replace('<p>', '<p style="color:red">'),
+              safeArticle.content_html.replace('rel="nofollow noopener"', 'rel="nofollow noopener" onclick="alert(1)"')
+            ];
+            unsafeAttributes.forEach((content, index) => {
+              let rejected = false;
+              try { check({...safeArticle, content_html: content}, evidence); }
+              catch (error) {
+                rejected = String(error).includes('Attributes are not allowed') ||
+                  String(error).includes('Unsupported link attribute');
+              }
+              if (!rejected) throw new Error('Unsafe generated HTML attributes were not rejected (' + index + ').');
+            });
           `, {});
           assert.ok(source.includes('Object.keys(props).forEach'));
           assert.ok(!source.includes('getProperties().forEach'));
@@ -275,6 +291,7 @@ jobs:
           assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
           assert.ok(source.includes('function isEligibleStory(item)'));
           assert.ok(source.includes('const allowedTags = new Set'));
+          assert.ok(source.includes('const allowedLinkAttributes = new Set'));
           assert.ok(source.includes('function resolveGoogleNewsArticleUrl(url)'));
           assert.ok(source.includes('TECH_DIRECT_ARSTECH'));
           assert.ok(source.includes('ENTERTAINMENT_VARIETY'));
