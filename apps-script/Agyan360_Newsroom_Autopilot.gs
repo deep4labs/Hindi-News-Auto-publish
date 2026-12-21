@@ -6,7 +6,7 @@ const H=['Time','Status','Feed','RSS Title','Source URL','Article','Category','W
 function setup(){let p=PropertiesService.getScriptProperties();if(!p.getProperty('WP_SITE'))p.setProperty('WP_SITE',C.site);if(!p.getProperty('AGYAN360_API_URL'))p.setProperty('AGYAN360_API_URL',C.imageApi);let s=logSheet();if(!s.getLastRow())s.appendRow(H);nextRun();Logger.log('Setup created trigger. Verify keys, then manually run runNewsPipeline() for test.');}
 function runNewsPipeline(){
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return;
+  if (!lock.tryLock(30000)) { nextRun(); return; }
   try {
     const props = PropertiesService.getScriptProperties();
     const groqKey = props.getProperty('GROQ_API_KEY') || '';
@@ -140,7 +140,7 @@ function makePost(a,site,w,img){let r=UrlFetchApp.fetch(C.wp+encodeURIComponent(
 function telegram(p,a,x,post){
   let t=p.getProperty('TELEGRAM_BOT_TOKEN'),c=(p.getProperty('TELEGRAM_CHAT_ID')||'').trim();
   if(!t||!c)return;
-  if(!/^-?\\d+$/.test(c) && !/^@[A-Za-z0-9_]{5,}$/.test(c)) {
+  if(!/^-?\d+$/.test(c) && !/^@[A-Za-z0-9_]{5,}$/.test(c)) {
     log('TELEGRAM_ERROR','','','','','','','','','TELEGRAM_CHAT_ID must be a numeric chat ID or @channel username; do not use the bot username.');
     return;
   }
