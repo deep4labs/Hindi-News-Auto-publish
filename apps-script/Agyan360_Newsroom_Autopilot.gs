@@ -42,12 +42,18 @@ function runNewsPipeline(){
             stats.blocked++;
             return;
           }
-          const rejection = sourceEligibilityReason(item);
+          const candidate = Object.assign({}, item, {
+            ft: feedConfig[0],
+            key: urlKey,
+            author: item.author || publisherNameForFeed(feedConfig[0]),
+            publisherUrl: item.publisherUrl || item.link
+          });
+          const rejection = sourceEligibilityReason(candidate);
           if (rejection) {
             stats.rejectionReasons[rejection] = (stats.rejectionReasons[rejection] || 0) + 1;
             return;
           }
-          all.push(Object.assign({}, item, { ft: feedConfig[0], key: urlKey }));
+          all.push(candidate);
           stats.accepted++;
         });
         const reasonSummary = Object.keys(stats.rejectionReasons).map(function(reason) {
@@ -198,22 +204,25 @@ function feed(u) {
   return items.filter(function(x) { return x.title && (x.link || x.id); });
 }
 
+function publisherNameForFeed(feedCode) {
+  const names = {
+    AI_BACKUP_OPENAI: 'OpenAI',
+    AI_BACKUP_GOOGLE: 'Google',
+    AI_BACKUP_HF: 'Hugging Face'
+  };
+  return names[feedCode] || '';
+}
+
 function sourceEligibilityReason(item) {
   const title = clean(item.title || '');
-  const summary = clean(item.summary || '');
   const publisher = clean(item.author || '');
-  const publisherUrl = String(item.publisherUrl || '').trim();
+  const publisherUrl = String(item.publisherUrl || item.link || '').trim();
 
   if (title.length < 18) return 'headline too short';
-  if (summary.length < 140) return 'RSS summary too short (' + summary.length + '/140 chars)';
   if (publisher.length < 2) return 'publisher name missing';
-
   const hostMatch = publisherUrl.match(/^https?:\/\/([^\/?#]+)/i);
-  if (!hostMatch) return 'direct publisher URL missing';
+  if (!hostMatch) return 'publisher/article URL missing';
   const host = hostMatch[1].toLowerCase().replace(/^www\./, '').split(':')[0];
-  if (host === 'news.google.com' || host.endsWith('.news.google.com')) {
-    return 'Google News aggregator URL supplied instead of publisher URL';
-  }
 
   const socialHosts = [
     'facebook.com', 'youtube.com', 'youtu.be', 'instagram.com',
