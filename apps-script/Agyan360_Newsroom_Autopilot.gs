@@ -40,7 +40,7 @@ function runNewsPipeline(){
 
     all.sort(function(a,b) { return new Date(b.date || 0) - new Date(a.date || 0); });
     if (!all.length) {
-      log('NO_ITEMS','','','','','','','','','No new RSS stories after retries and backup feeds');
+      log('NO_ITEMS','','','','','','','','','No new candidate passed duplicate and source-quality filters; review FEED_ERROR rows and publisher/RSS summary availability.');
       return;
     }
 
