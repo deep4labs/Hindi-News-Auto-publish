@@ -138,13 +138,37 @@ function makeImage(a,w){let p=PropertiesService.getScriptProperties(),api=(p.get
 
 function makePost(a,site,w,img){let r=UrlFetchApp.fetch(C.wp+encodeURIComponent(site)+'/posts/new',{method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+w},payload:JSON.stringify({title:a.title,content:a.content_html,slug:a.slug,excerpt:a.meta_description,status:C.status,categories:a.category,tags:Array.isArray(a.tags)?a.tags.join(','):'',featured_image:img,format:'standard'}),muteHttpExceptions:true});if(r.getResponseCode()<200||r.getResponseCode()>299)throw Error('WP post '+r.getResponseCode()+': '+r.getContentText().slice(0,500));let d=JSON.parse(r.getContentText());if(d.error)throw Error(JSON.stringify(d.error));return d;}
 function telegram(p,a,x,post){
-  let t=p.getProperty('TELEGRAM_BOT_TOKEN'),c=(p.getProperty('TELEGRAM_CHAT_ID')||'').trim();
-  if(!t||!c)return;
-  if(!/^-?\d+$/.test(c) && !/^@[A-Za-z0-9_]{5,}$/.test(c)) {
-    log('TELEGRAM_ERROR','','','','','','','','','TELEGRAM_CHAT_ID must be a numeric chat ID or @channel username; do not use the bot username.');
+  const token = p.getProperty('TELEGRAM_BOT_TOKEN');
+  const chatId = (p.getProperty('TELEGRAM_CHAT_ID') || '').trim();
+  if (!token || !chatId) return;
+  if (chatId.toLowerCase() === 'agyan360_bot' || chatId.toLowerCase() === '@agyan360_bot' ||
+      (!/^-?\\d+$/.test(chatId) && !/^@[A-Za-z0-9_]{5,}$/.test(chatId))) {
+    log('TELEGRAM_ERROR','','','','','','','','',
+        'TELEGRAM_CHAT_ID must be the numeric user/group ID or an @channel username, not the bot username.');
     return;
   }
-  let m='📝 <b>Agyan360 Draft Created</b>\n\n<b>'+esc(a.title)+'</b>\nCategory: '+esc(a.category)+'\nSource: '+esc(x.title)+'\n'+esc(x.link)+'\n\nPost: '+esc(post.URL||post.link||'WordPress')+'\nFeatured image: attached';UrlFetchApp.fetch('https://api.telegram.org/bot'+t+'/sendMessage',{method:'post',contentType:'application/json',payload:JSON.stringify({chat_id:c,text:m,parse_mode:'HTML',disable_web_page_preview:true}),muteHttpExceptions:true});}
+  const message = '📝 <b>Agyan360 Draft Created</b>\\n\\n<b>' + esc(a.title) +
+    '</b>\\nCategory: ' + esc(a.category) +
+    '\\nSource: ' + esc(x.title) +
+    '\\n' + esc(x.link) +
+    '\\n\\nDraft: ' + esc(post.URL || post.link || 'WordPress') +
+    '\\nFeatured image: ' + (post.featured_image ? 'attached' : 'see WordPress draft');
+  const response = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({
+      chat_id: chatId, text: message, parse_mode: 'HTML',
+      disable_web_page_preview: true
+    }),
+    muteHttpExceptions: true
+  });
+  let result = {};
+  try { result = JSON.parse(response.getContentText()); } catch (_) {}
+  if (response.getResponseCode() !== 200 || !result.ok) {
+    log('TELEGRAM_ERROR','','','','','','','','',
+        'Telegram HTTP ' + response.getResponseCode() + ': ' + String(result.description || 'sendMessage failed').slice(0,300));
+  }
+}
 function logSheet(){let id=PropertiesService.getScriptProperties().getProperty('NEWS_LOG_SHEET_ID')||PropertiesService.getScriptProperties().getProperty('SHEET_ID'),ss=id?SpreadsheetApp.openById(id):SpreadsheetApp.getActiveSpreadsheet();if(!ss)throw Error('Set SHEET_ID or bind to Google Sheet');let s=ss.getSheetByName('Newsroom Log');if(!s)s=ss.insertSheet('Newsroom Log');if(!s.getLastRow())s.appendRow(H);return s;}
 function log(st,f,t,u,a,c,id,link,img,n){logSheet().appendRow([new Date(),st,f,t,u,a,c,id,link,img,n]);}
 function seenLinks(){
