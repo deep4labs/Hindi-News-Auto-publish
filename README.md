@@ -24,7 +24,9 @@ RSS discovery → publisher article fetch → source extraction → Hindi draft 
 - The update strip is labelled "ब्रेकिंग" only when at least one post has a `breaking-news`, `breaking`, or `urgent-news` tag. Otherwise it is labelled "ताज़ा अपडेट".
 - Categories are grouped into visible homepage topics; the original WordPress category still appears in the post itself.
 - Only published posts appear on the public homepage. Drafts remain private to WordPress editors.
-- The homepage loads published posts from the public WordPress.com API in 60-post pages and fetches further pages as the reader requests them. The public page is client-rendered; verify search-engine indexing and social previews separately.
+- The homepage loads published posts from the public WordPress.com API in 60-post pages and fetches further pages as the reader requests them. Search uses WordPress's server-side `search` parameter across the archive rather than only filtering the currently displayed cards.
+- Topic grouping prioritizes Science, How-To, AI/Technology, Entertainment, Gaming, Reviews and general News. Unrecognized categories are labelled `अन्य`, not falsely labelled as News.
+- The public page is client-rendered; verify search-engine indexing and social previews separately.
 
 ## Components
 
