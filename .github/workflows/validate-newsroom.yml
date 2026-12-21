@@ -43,6 +43,11 @@ jobs:
           assert.ok(source.includes('ARTICLE_FETCH_REJECT'));
           assert.ok(source.includes('EXTRACTED PUBLISHER ARTICLE TEXT'));
           assert.ok(!source.includes('summary.length < 140'));
+          assert.ok(source.includes("ACTION-VERB ACCURACY"));
+          assert.ok(source.includes("CONTEXT AND COMPLETENESS"));
+          assert.ok(source.includes("CENTRAL STORY"));
+          assert.ok(source.includes("350–550 हिंदी शब्दों"));
+          assert.ok(source.includes("temperature: 0.1"));
           assert.ok(source.includes("status:'draft'"));
 
           console.log('Apps Script parses and newsroom safety checks passed.');
