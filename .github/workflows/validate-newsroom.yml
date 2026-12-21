@@ -174,7 +174,7 @@ jobs:
               };
             }
           };
-          const Utilities = { sleep() {} };
+          const Utilities = { sleep() {}, formatDate() { return '2026-12-21'; } };
           const mockProperties = { getProperty() { return null; }, setProperty() {} };
           const mockPropertiesService = { getScriptProperties() { return mockProperties; } };
           const mockSession = { getScriptTimeZone() { return 'UTC'; } };
