@@ -480,7 +480,7 @@ function dailyPublishedTotal_() {
 function recordPublishedAngle_(item,article) {
  const props=PropertiesService.getScriptProperties();
  const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
- const raw=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}');
+ let raw={}; try{raw=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}');}catch(_){}
  const data=dailyAngleCounts_();
  const angleMap={AI_NEWS:'general_ai',AI_TOOLS:'tools_product',AI_FOR_WORK:'work_professionals',AI_FOR_STUDENTS_AND_KIDS:'students_kids',AI_FOR_HOME_AND_FAMILY:'home_family',AI_FOR_HOMEMAKERS:'home_family',AI_FOR_OLDER_ADULTS:'seniors_accessibility',AI_FOR_SMALL_BUSINESS:'business_work',AI_FOR_CREATORS:'creators',AI_FOR_HEALTH_ACCESS:'health_access',AI_SAFETY_AND_PRIVACY:'safety_policy',AI_AGENTS_AND_AUTOMATION:'agents_automation',AI_RESEARCH_AND_MODELS:'research_models'};
  const angle=angleMap[String(article.editorial_angle||'').toUpperCase()]||editorialAngle_(item);
@@ -1117,10 +1117,10 @@ function uploadGalleryImage_(item, generated, token) {
     method:'post',headers:{Authorization:'Bearer '+token},
     payload:{
       'media[]':blob,
-      title:item.title,
-      caption:'अGyan360 AI symbolic editorial image gallery — ' + item.angle,
-      description:'AGYAN360_AI_GALLERY key=' + item.key + ' angle=' + item.angle + ' keywords=' + item.keywords,
-      alt:item.title + '. Topic-relevant symbolic AI editorial illustration; not a documentary photograph.'
+      'attrs[0][title]':item.title,
+      'attrs[0][caption]':'अGyan360 AI symbolic editorial image gallery — ' + item.angle,
+      'attrs[0][description]':'AGYAN360_AI_GALLERY key=' + item.key + ' angle=' + item.angle + ' keywords=' + item.keywords,
+      'attrs[0][alt]':item.title + '. Topic-relevant symbolic AI editorial illustration; not a documentary photograph.'
     },
     muteHttpExceptions:true,timeoutSeconds:25
   });
