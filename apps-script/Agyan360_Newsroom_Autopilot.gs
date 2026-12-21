@@ -140,6 +140,11 @@ function runNewsPipeline(){
         }
         return;
       } catch (itemErr) {
+        if (itemErr && itemErr.code === 'WP_POST_RESULT_UNCERTAIN') {
+          log('WP_POST_RESULT_UNCERTAIN',item.ft,item.title,item.link,'','','','','',
+            String(itemErr.message || itemErr).slice(0,500));
+          break;
+        }
         log('ITEM_ERROR',item.ft,item.title,item.link,'','','','','',
             String(itemErr.stack || itemErr).slice(0,1000));
       }
@@ -932,7 +937,9 @@ function makePost(article, site, token, imageId) {
   const data = JSON.parse(response.getContentText());
   if (data.error) throw Error(JSON.stringify(data.error));
   if (!Number(data.ID || data.id)) {
-    throw Error('WordPress returned success without a post ID; verify the Posts dashboard before retrying this source.');
+    const uncertain = Error('WordPress returned success without a post ID. The API may have created a draft; verify the Posts dashboard before another run.');
+    uncertain.code = 'WP_POST_RESULT_UNCERTAIN';
+    throw uncertain;
   }
   return data;
 }
