@@ -84,9 +84,11 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 - Hero and card image treatments are 16:9. Broken or missing images have an on-brand fallback. The OpenAI image fallback requests 1536 × 864 JPEG output; a provider key and working quota are still required.
 - Homepage fetches additional WordPress posts with offset pagination rather than only revealing posts from a single initial batch.
 - Added per-run RSS deduplication across feeds, chronological candidate ranking (newest publisher date first), and a read-only Apps Script `testTelegramToken()` check using Telegram `getMe`.
-- AI-generated article HTML is restricted to a small allowlist of editorial tags; article links must use HTTP/HTTPS.
+- AI-generated article HTML is restricted to a small allowlist of editorial tags and link attributes; article links must use HTTP/HTTPS.
+- Render image API credentials are compared in constant time. GitHub Actions now uses current Node 24-compatible checkout/setup-node actions and runs its checks on Node 24.
 - The homepage supports WordPress archive search and offset pagination, and its taxonomy now separates Science, How-To, AI/Technology, Reviews, Entertainment, Gaming, general News and unknown categories.
-- CI checks the revised homepage structure, image-ratio rules, pagination code, API route smoke tests, and Telegram token diagnostic behavior.
+- CI checks the revised homepage structure, image-ratio rules, pagination and archive search, topic taxonomy, accessibility guardrails, API route smoke tests, constant-time token matching, Telegram token diagnostics, chronological candidate ranking, and article HTML/tag/attribute safety.
+- Latest complete CI run: `https://github.com/deep4labs/Hindi-News-Auto-publish/actions/runs/50793310373` — success on commit `9b23a5122ea80c1e76f0c5b2b60ddfd3f0465dbd`.
 - At the first production audit on 21 December 2026, Render's latest live static/API deployment was still commit `43877d3666b1c19ef46c81affcf7ba43e806bde4`, while GitHub main had moved 53 commits ahead. Auto-deploy was enabled but the live services had not caught up at that check. Re-check Render deploy history after the latest commits before treating the redesign as live.
 - Render environment-name inspection found `GOOGLE_FACT_CHECK_API_KEY` and `OPENAI_API_KEY` absent at audit time. The Gemini key was present, but the user's run log showed image model quota was zero on the Free Tier. Therefore published fact-check search and reliable featured-image creation are not production-ready until these provider dependencies are configured and tested.
 
