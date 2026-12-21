@@ -170,22 +170,36 @@ async function factCheck(body) {
     limitation: "यह टूल पहले से प्रकाशित ClaimReview fact-checks खोजता है। यह अपने-आप किसी दावे को सही या गलत घोषित नहीं करता।"
   };
 }
+
 async function generateImage(body) {
   const prompt = String(body.prompt || "").trim();
-  if (prompt.length < 20 || prompt.length > 4000) throw Object.assign(new Error("Image prompt 20 से 4,000 अक्षरों के बीच होना चाहिए।"), { status: 400 });
+  if (prompt.length < 20 || prompt.length > 4000) throw Object.assign(new Error("Image prompt 20 से 4,000 अक्षरों के बीच होना चाहिए."), { status: 400 });
   const safePrompt = "Create an original 16:9 editorial illustration for a Hindi news website. It is an illustration, not documentary evidence or a real photograph of an event. Do not invent real people, official insignia, readable text, logos or watermarks. Avoid graphic violence. " + prompt;
   const failures = [];
   if (GEMINI_KEY) {
     try {
-      const data = await gemini("gemini-3.1-flash-image", [{ text: safePrompt }], true);
-      const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [];
-      let image = null;
-      for (const part of parts) {
-        if (part.inlineData && part.inlineData.data) image = part.inlineData;
-        if (part.inline_data && part.inline_data.data) image = part.inline_data;
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
+        body: JSON.stringify({
+          model: "gemini-3.1-flash-image",
+          input: [{ type: "text", text: safePrompt }],
+          response_format: { type: "image", aspect_ratio: "16:9" }
+        }),
+        signal: AbortSignal.timeout(120000)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error((data.error && data.error.message) || ("Gemini image HTTP " + response.status));
+      let image = data.output_image || null;
+      if (!image && Array.isArray(data.steps)) {
+        for (const step of data.steps) {
+          for (const part of (step.content || [])) {
+            if (part.type === "image" && part.data) image = { data: part.data, mime_type: part.mime_type };
+          }
+        }
       }
-      if (!image) throw new Error("Gemini image output missing.");
-      return { mimeType: image.mimeType || image.mime_type || "image/png", imageBase64: image.data, model: "gemini-3.1-flash-image", provider: "Gemini" };
+      if (!image || !image.data) throw new Error("Gemini image output missing.");
+      return { mimeType: image.mime_type || image.mimeType || "image/png", imageBase64: image.data, model: "gemini-3.1-flash-image", provider: "Gemini" };
     } catch (e) { failures.push("Gemini: " + e.message); }
   }
   if (OPENAI_KEY) {
@@ -265,10 +279,110 @@ async function generateAudio(body) {
   }
   return { mimeType: "audio/mpeg", audioBase64: Buffer.concat(audioParts).toString("base64"), format: "mp3", provider: "Google Cloud Text-to-Speech", voice: process.env.GOOGLE_TTS_VOICE || "hi-IN-Standard-A", chunks: chunks.length };
 }
+
+const WP_CLIENT_ID = process.env.WP_CLIENT_ID || "";
+const WP_CLIENT_SECRET = process.env.WP_CLIENT_SECRET || "";
+const WP_REDIRECT_URI = process.env.WP_REDIRECT_URI || "";
+const WP_OAUTH_STATE_SECRET = process.env.WP_OAUTH_STATE_SECRET || "";
+
+function safeEqual(a, b) {
+  const aa = Buffer.from(String(a));
+  const bb = Buffer.from(String(b));
+  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+}
+function signOAuthState(payload) {
+  return crypto.createHmac("sha256", WP_OAUTH_STATE_SECRET).update(payload).digest("base64url");
+}
+function htmlEscape(value) {
+  return String(value || "").replace(/[&<>"']/g, function(ch) {
+    return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch];
+  });
+}
+function oauthPage(res, status, html) {
+  res.writeHead(status, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store, no-cache, must-revalidate, private",
+    "Pragma": "no-cache",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+  });
+  res.end(html);
+}
+function startWordPressOAuth(res) {
+  if (!WP_CLIENT_ID || !WP_REDIRECT_URI || !WP_OAUTH_STATE_SECRET) {
+    return oauthPage(res, 503, "<h2>OAuth setup incomplete</h2><p>Set WP_CLIENT_ID, WP_REDIRECT_URI and WP_OAUTH_STATE_SECRET in Render.</p>");
+  }
+  const payload = Buffer.from(String(Date.now()) + "." + crypto.randomBytes(24).toString("hex")).toString("base64url");
+  const state = payload + "." + signOAuthState(payload);
+  const params = new URLSearchParams({
+    client_id: WP_CLIENT_ID,
+    redirect_uri: WP_REDIRECT_URI,
+    response_type: "code",
+    scope: "posts media",
+    blog: process.env.WP_SITE_SLUG || "agyan360.wordpress.com",
+    state: state
+  });
+  res.writeHead(302, { Location: "https://public-api.wordpress.com/oauth2/authorize?" + params.toString(), "Cache-Control": "no-store" });
+  res.end();
+}
+async function finishWordPressOAuth(url, res) {
+  const code = url.searchParams.get("code") || "";
+  const state = url.searchParams.get("state") || "";
+  const error = url.searchParams.get("error") || "";
+  if (error) return oauthPage(res, 400, "<h2>WordPress authorization denied</h2><p>" + htmlEscape(error) + "</p>");
+  if (!code || !state || !WP_CLIENT_ID || !WP_CLIENT_SECRET || !WP_REDIRECT_URI || !WP_OAUTH_STATE_SECRET) {
+    return oauthPage(res, 400, "<h2>OAuth callback incomplete</h2><p>Restart at /auth/wp/start.</p>");
+  }
+  const split = state.lastIndexOf(".");
+  if (split < 1) return oauthPage(res, 400, "<h2>Invalid OAuth state</h2>");
+  const payload = state.slice(0, split);
+  const signature = state.slice(split + 1);
+  if (!safeEqual(signature, signOAuthState(payload))) return oauthPage(res, 400, "<h2>OAuth state validation failed</h2>");
+  let decoded;
+  try { decoded = Buffer.from(payload, "base64url").toString("utf8"); } catch (_) {}
+  const timestamp = Number(String(decoded || "").split(".")[0]);
+  if (!timestamp || Date.now() - timestamp > 10 * 60 * 1000 || timestamp > Date.now() + 30000) {
+    return oauthPage(res, 400, "<h2>OAuth state expired</h2><p>Restart at /auth/wp/start.</p>");
+  }
+  const form = new URLSearchParams({
+    client_id: WP_CLIENT_ID,
+    client_secret: WP_CLIENT_SECRET,
+    code: code,
+    grant_type: "authorization_code",
+    redirect_uri: WP_REDIRECT_URI
+  });
+  const tokenResponse = await fetch("https://public-api.wordpress.com/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
+    signal: AbortSignal.timeout(20000)
+  });
+  const data = await tokenResponse.json().catch(function() { return {}; });
+  if (!tokenResponse.ok || !data.access_token) {
+    return oauthPage(res, 502, "<h2>WordPress token exchange failed</h2><p>HTTP " + tokenResponse.status + ". Verify Client ID, rotated Client Secret and exact Redirect URI in WordPress Developer Console. No credentials were logged.</p>");
+  }
+  const token = htmlEscape(data.access_token);
+  return oauthPage(res, 200,
+    "<!doctype html><html><head><meta charset='utf-8'><title>Agyan360 WordPress OAuth</title></head><body style='font:16px system-ui;max-width:720px;margin:40px auto;padding:0 16px'>" +
+    "<h2>WordPress authorization completed</h2><p>Copy this token directly into Apps Script → Project Settings → Script Properties → <code>WP_ACCESS_TOKEN</code>. Do not send it in chat or save it in GitHub.</p>" +
+    "<textarea readonly rows='5' style='width:100%;font:13px monospace'>" + token + "</textarea>" +
+    "<p>Close this page after copying. This response is not cached and the token is not written to server logs.</p></body></html>"
+  );
+}
+
 const app = http.createServer(async function (req, res) {
   cors(req, res);
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   const url = new URL(req.url, "http://localhost");
+  if (req.method === "GET" && url.pathname === "/auth/wp/start") return startWordPressOAuth(res);
+  if (req.method === "GET" && url.pathname === "/auth/wp/callback") {
+    try { return await finishWordPressOAuth(url, res); }
+    catch (_) { return oauthPage(res, 502, "<h2>OAuth callback failed</h2><p>Check Render service logs for a non-secret error reference.</p>"); }
+  }
+  if (req.method === "POST" && url.pathname === "/api/generate-audio") {
+    return reply(res, 410, { error: "Podcast generation is disabled for Agyan360 Newsroom." });
+  }
   if (req.method === "GET" && url.pathname === "/healthz") {
     return reply(res, 200, {
       ok: true,
@@ -279,11 +393,11 @@ const app = http.createServer(async function (req, res) {
         urlFactCheck: Boolean(FACTCHECK_KEY),
         imageFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
         videoFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
-        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN), podcastAudioGeneration: Boolean(GOOGLE_TTS_SERVICE_ACCOUNT_JSON && IMAGE_TOKEN)
+        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN), podcastAudioGeneration: false
       }
     });
   }
-  if (req.method !== "POST" || (url.pathname !== "/api/fact-check" && url.pathname !== "/api/generate-image" && url.pathname !== "/api/generate-audio")) return reply(res, 404, { error: "Not found" });
+  if (req.method !== "POST" || (url.pathname !== "/api/fact-check" && url.pathname !== "/api/generate-image")) return reply(res, 404, { error: "Not found" });
   if (!allowRate(req)) return reply(res, 429, { error: "Too many requests. Try again later." });
   try {
     const body = await readJson(req);
