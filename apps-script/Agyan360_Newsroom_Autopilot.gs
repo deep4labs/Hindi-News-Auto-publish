@@ -21,6 +21,7 @@ function runNewsPipeline(){
     const wpToken = req(props, 'WP_ACCESS_TOKEN');
     const site = props.getProperty('WP_SITE') || C.site;
     const seen = seenLinks();
+    const runSeen = new Set(); // Also deduplicate across feeds within this execution.
     const all = [];
 
     fetchFeedsBatch(C.feeds).forEach(function(feedResult) {
@@ -36,7 +37,8 @@ function runNewsPipeline(){
             stats.noUrl++;
             return;
           }
-          if (seen.has('url:' + urlKey) || seen.has('title:' + titleKey)) {
+          if (seen.has('url:' + urlKey) || seen.has('title:' + titleKey) ||
+              runSeen.has('url:' + urlKey) || runSeen.has('title:' + titleKey)) {
             stats.duplicate++;
             return;
           }
@@ -55,6 +57,8 @@ function runNewsPipeline(){
             stats.rejectionReasons[rejection] = (stats.rejectionReasons[rejection] || 0) + 1;
             return;
           }
+          runSeen.add('url:' + urlKey);
+          runSeen.add('title:' + titleKey);
           all.push(candidate);
           stats.accepted++;
         });
@@ -949,6 +953,28 @@ function makePost(article, site, token, imageId) {
   return data;
 }
 
+function testTelegramToken() {
+  const token = req(PropertiesService.getScriptProperties(), 'TELEGRAM_BOT_TOKEN').trim();
+  if (/^https?:\/\//i.test(token) || token.indexOf(' ') !== -1 || token.toLowerCase().indexOf('bot') === 0) {
+    throw new Error('Store only the raw BotFather token in TELEGRAM_BOT_TOKEN. Do not include bot, an API URL, quotes or spaces.');
+  }
+  const response = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getMe', {
+    method: 'get',
+    muteHttpExceptions: true,
+    timeoutSeconds: 15
+  });
+  let result = {};
+  try { result = JSON.parse(response.getContentText()); } catch (_) {}
+  if (response.getResponseCode() !== 200 || !result.ok || !result.result) {
+    const hint = response.getResponseCode() === 404 ?
+      ' HTTP 404 usually means the bot token is invalid, revoked, or stored in the wrong format. Re-copy the raw token from BotFather.' : '';
+    throw new Error('Telegram token test failed (HTTP ' + response.getResponseCode() + '): ' +
+      String(result.description || 'getMe failed').slice(0, 250) + '.' + hint);
+  }
+  Logger.log('Telegram token is valid. Bot username: @' + String(result.result.username || 'unknown') +
+    '. This test did not send a message.');
+}
+
 function telegram(props, article, item, post) {
   const token = props.getProperty('TELEGRAM_BOT_TOKEN');
   const chatId = (props.getProperty('TELEGRAM_CHAT_ID') || '').trim();
@@ -986,7 +1012,8 @@ function telegram(props, article, item, post) {
   if (response.getResponseCode() !== 200 || !result.ok) {
     log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
       'Telegram HTTP ' + response.getResponseCode() + ': ' +
-      String(result.description || 'sendMessage failed').slice(0, 300));
+      String(result.description || 'sendMessage failed').slice(0, 300) +
+      (response.getResponseCode() === 404 ? ' Check TELEGRAM_BOT_TOKEN with testTelegramToken(); use the raw BotFather token only.' : ''));
   }
 }
 
