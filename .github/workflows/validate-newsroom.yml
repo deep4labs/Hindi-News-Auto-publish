@@ -32,10 +32,14 @@ jobs:
           }
           const homepage = require('node:fs').readFileSync('index.html', 'utf8');
           const factPage = require('node:fs').readFileSync('fact-check.html', 'utf8');
-          assert.match(homepage, /id=["']breakingText["']/);
-          assert.match(homepage, /id=["']breakingLink["']/);
-          assert.ok(homepage.includes('document.addEventListener("click"'));
-          assert.ok(!homepage.includes('\\ndocument.addEventListener'));
+          assert.match(homepage, /id=["']featureLayout["']/);
+          assert.match(homepage, /id=["']newsGrid["']/);
+          assert.match(homepage, /aspect-ratio:16\\/9/);
+          assert.ok(homepage.includes('function groupOf(post)'));
+          assert.ok(homepage.includes('function isEditorPick(post)'));
+          assert.ok(homepage.includes('function attachImageFallbacks(root)'));
+          assert.ok(!homepage.includes('mostReadList'), 'Do not show a fake Most Read module');
+          assert.ok(!homepage.includes('breakingText'), 'Do not duplicate the lead as a breaking strip');
           inlineScripts(homepage).forEach(script => new Function(script));
           inlineScripts(factPage).forEach(script => new Function(script));
           assert.ok(factPage.includes('function syncRequiredFields()'));
@@ -51,6 +55,8 @@ jobs:
               const health = await healthResponse.json();
               assert.equal(health.ok, true);
               assert.equal(typeof health.configured.wordpressOAuth, 'boolean');
+              assert.equal(health.capabilities.imageProviderQuotaVerified, false);
+              assert.match((await require('node:fs').promises.readFile('api/server.js', 'utf8')), /size: "1536x864"/);
 
               const missingUrlResponse = await fetch(base + '/api/fact-check', {
                 method: 'POST',
@@ -212,6 +218,8 @@ jobs:
           assert.ok(!source.includes('getProperties().forEach'));
           assert.ok(source.includes('/^-?\\d+$/'));
           assert.ok(source.includes('function stopAutoRun()'));
+          assert.ok(source.includes('const runSeen = new Set()'));
+          assert.ok(source.includes('function testTelegramToken()'));
           assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
           assert.ok(source.includes('function isEligibleStory(item)'));
           assert.ok(source.includes('function resolveGoogleNewsArticleUrl(url)'));
@@ -231,6 +239,25 @@ jobs:
           assert.ok(source.includes("350–550 हिंदी शब्दों"));
           assert.ok(source.includes("temperature: 0.1"));
           assert.ok(source.includes("status:'draft'"));
+          const tokenProbe = new Function('PropertiesService', 'UrlFetchApp', 'Logger',
+            source + '\\nreturn { testTelegramToken };'
+          )(
+            { getScriptProperties: () => ({ getProperty: key => key === 'TELEGRAM_BOT_TOKEN' ? '123456:unit_test_token' : null }) },
+            { fetch: url => ({
+              getResponseCode: () => 200,
+              getContentText: () => JSON.stringify({ ok: true, result: { username: 'agyan360_bot' } })
+            }) },
+            { log() {} }
+          );
+          tokenProbe.testTelegramToken();
+          const failedTokenProbe = new Function('PropertiesService', 'UrlFetchApp', 'Logger',
+            source + '\\nreturn { testTelegramToken };'
+          )(
+            { getScriptProperties: () => ({ getProperty: () => 'invalid_token' }) },
+            { fetch: () => ({ getResponseCode: () => 404, getContentText: () => JSON.stringify({ ok: false, description: 'Not Found' }) }) },
+            { log() {} }
+          );
+          assert.throws(() => failedTokenProbe.testTelegramToken(), /HTTP 404.*raw BotFather token/);
           assert.ok(source.includes("function numericTokens_"));
           assert.ok(source.includes("function findUnsupportedNumericClaims_"));
           assert.ok(source.includes("FACT_CHECK_NUMERIC_MISMATCH"));
