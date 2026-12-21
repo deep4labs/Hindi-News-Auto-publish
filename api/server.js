@@ -276,7 +276,7 @@ function startWordPressOAuth(res) {
   auth.searchParams.set("client_id", process.env.WP_CLIENT_ID);
   auth.searchParams.set("redirect_uri", process.env.WP_REDIRECT_URI);
   auth.searchParams.set("response_type", "code");
-  auth.searchParams.set("scope", "posts media");
+  auth.searchParams.set("scope", "posts media taxonomy");
   auth.searchParams.set("blog", process.env.WP_SITE_SLUG);
   auth.searchParams.set("state", state);
   res.writeHead(302, { Location: auth.toString(), "Cache-Control": "no-store" });
@@ -307,9 +307,36 @@ async function finishWordPressOAuth(url, res) {
     const reason = data.error_description || data.error || ("WordPress token endpoint returned HTTP " + response.status);
     throw new Error(String(reason).slice(0, 300));
   }
+  const grantedScopes = new Set(String(data.scope || "").split(/[\s,]+/).filter(Boolean));
+  const requiredScopes = ["posts", "media", "taxonomy"];
+  const missingScopes = requiredScopes.filter(function (scope) { return !grantedScopes.has(scope); });
+  if (missingScopes.length) {
+    throw new Error("WordPress authorization did not grant all required permissions (" + missingScopes.join(", ") + "). Re-authorize and approve posts, media and taxonomy.");
+  }
+
+  const site = String(process.env.WP_SITE_SLUG || "").trim()
+    .replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  if (!site || /[\/?#\s]/.test(site)) throw new Error("WP_SITE_SLUG must be a site address such as agyan360.wordpress.com, without https:// or a path.");
+
+  // Verify this exact token against the selected site's posts endpoint before showing it to the user.
+  const verifyResponse = await fetch(
+    "https://public-api.wordpress.com/rest/v1.1/sites/" + encodeURIComponent(site) + "/posts?number=1",
+    { method: "GET", headers: { Authorization: "Bearer " + data.access_token }, signal: AbortSignal.timeout(20000) }
+  );
+  const verifyData = await verifyResponse.json().catch(function () { return {}; });
+  if (!verifyResponse.ok) {
+    throw new Error("WordPress issued a token, but the selected site verification failed (HTTP " + verifyResponse.status + "): " +
+      String(verifyData.message || verifyData.error || "Could not access the selected site's posts endpoint").slice(0, 220));
+  }
+
   const token = escapeHtml(data.access_token);
   return oauthPage(res, 200,
-    "<h2>WordPress authorization successful</h2><p>Copy this access token directly into Apps Script → Project Settings → Script Properties as <code>WP_ACCESS_TOKEN</code>. Do not share it with anyone.</p><textarea id=\"token\" readonly style=\"box-sizing:border-box;width:100%;min-height:110px\">" + token + "</textarea><p><button onclick=\"document.getElementById('token').select();document.execCommand('copy');this.textContent='Copied'\">Copy token</button></p><p>You may close this page after saving the token privately.</p>"
+    "<h2>WordPress authorization successful and verified</h2>" +
+    "<p>The token was checked against <strong>" + escapeHtml(site) + "</strong> before display. Granted permissions: <strong>posts, media, taxonomy</strong>.</p>" +
+    "<p>Copy only this access token into Google Apps Script → Project Settings → Script Properties → <code>WP_ACCESS_TOKEN</code>. Set <code>WP_SITE</code> to <code>" + escapeHtml(site) + "</code>. Do not use a ChatGPT connector token, Client ID, Client Secret or authorization code.</p>" +
+    "<textarea id=\"token\" readonly autocomplete=\"off\" spellcheck=\"false\" style=\"box-sizing:border-box;width:100%;min-height:110px\">" + token + "</textarea>" +
+    "<p><button onclick=\"document.getElementById('token').select();document.execCommand('copy');this.textContent='Copied'\">Copy verified token</button></p>" +
+    "<p>You may close this page after saving the token privately. Never put it in GitHub, logs or chat.</p>"
   );
 }
 
