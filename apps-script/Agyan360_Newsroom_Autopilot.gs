@@ -1,7 +1,7 @@
 // Agyan360 Newsroom automation (Google Apps Script; no n8n). RSS -> Groq original Hindi story -> Gemini image API -> WP post -> Sheets log -> Telegram.
-// AI text failover order: Groq primary -> Gemini 3.8 Flash -> OpenRouter (set OPENROUTER_MODEL to a currently available free model). Providers without keys are skipped. Add Script Properties: GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY, OPENROUTER_MODEL, WP_ACCESS_TOKEN, WP_SITE, SHEET_ID, AGYAN360_API_URL, AGYAN360_AUTOMATION_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Categories deliberately exclude National/International.
+// AI text failover order: Groq primary -> Gemini 3.8 Flash -> OpenRouter (set OPENROUTER_MODEL to a currently available free model). Providers without keys are skipped. Add Script Properties: GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY, OPENROUTER_MODEL, WP_ACCESS_TOKEN, WP_SITE, SHEET_ID, AGYAN360_API_URL, AGYAN360_AUTOMATION_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID. TELEGRAM_CHANNEL_ID must be a channel username (@name) or private channel ID (-100…). Categories deliberately exclude National/International.
 // Save this file in your actual Apps Script project, run setup(), authorize, then manually run runNewsPipeline() to test. GitHub commit alone doesn't deploy/activate.
-const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'draft',imageRequired:false,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','Entertainment','Film & TV Reviews','Gaming','Game Reviews','Product Reviews','Consumer Tech Reviews','How-To Guides','Science & Explainers'],feeds:[['AI_NEWS','https://news.google.com/rss/search?q=(AI+tools+OR+ChatGPT+OR+Claude+OR+Gemini+OR+AI+agents+OR+AI+automation+OR+AI+jobs+OR+AI+skills+OR+prompt+engineering+OR+generative+AI+OR+AI+research+OR+AI+models+OR+AI+startups+OR+AI+business)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_HOWTO','https://news.google.com/rss/search?q=(AI+how+to+OR+AI+tutorial+OR+AI+guide+OR+AI+workflow+OR+AI+productivity+tips)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_TOOLS','https://news.google.com/rss/search?q=(new+AI+tool+OR+AI+tool+review+OR+AI+app+OR+AI+software+release)&hl=en-IN&gl=IN&ceid=IN:en'],['TECH_NEWS','https://news.google.com/rss/search?q=(technology+news+OR+science+technology+OR+consumer+technology)&hl=en-IN&gl=IN&ceid=IN:en'],['ENTERTAINMENT','https://news.google.com/rss/search?q=(film+review+OR+TV+series+review+OR+entertainment+news)&hl=en-IN&gl=IN&ceid=IN:en'],['GAMING','https://news.google.com/rss/search?q=(video+game+review+OR+gaming+news+OR+game+release)&hl=en-IN&gl=IN&ceid=IN:en'],['PRODUCT_REVIEWS','https://news.google.com/rss/search?q=(product+review+OR+smartphone+review+OR+gadget+review+OR+consumer+electronics+review)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_BACKUP_OPENAI','https://openai.com/news/rss.xml'],['AI_BACKUP_GOOGLE','https://blog.google/technology/ai/rss/'],['AI_BACKUP_HF','https://huggingface.co/blog/feed.xml'],['TECH_DIRECT_VERGE_AI','https://www.theverge.com/rss/ai-artificial-intelligence/index.xml'],['TECH_DIRECT_ARSTECH','https://feeds.arstechnica.com/arstechnica/index'],['TECH_DIRECT_TECHCRUNCH','https://techcrunch.com/feed/'],['TECH_DIRECT_BBC','https://feeds.bbci.co.uk/news/technology/rss.xml'],['TECH_DIRECT_ENGADGET','https://www.engadget.com/rss.xml'],['ENTERTAINMENT_VARIETY','https://variety.com/feed/'],['ENTERTAINMENT_THR','https://www.hollywoodreporter.com/feed/'],['GAMING_PCGAMER','https://www.pcgamer.com/rss/'],['GAMING_IGN','https://www.ign.com/rss/v2/articles/feed']]}
+const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'publish',imageRequired:false,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','Entertainment','Film & TV Reviews','Gaming','Game Reviews','Product Reviews','Consumer Tech Reviews','How-To Guides','Science & Explainers'],feeds:[['AI_NEWS','https://news.google.com/rss/search?q=(AI+tools+OR+ChatGPT+OR+Claude+OR+Gemini+OR+AI+agents+OR+AI+automation+OR+AI+jobs+OR+AI+skills+OR+prompt+engineering+OR+generative+AI+OR+AI+research+OR+AI+models+OR+AI+startups+OR+AI+business)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_HOWTO','https://news.google.com/rss/search?q=(AI+how+to+OR+AI+tutorial+OR+AI+guide+OR+AI+workflow+OR+AI+productivity+tips)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_TOOLS','https://news.google.com/rss/search?q=(new+AI+tool+OR+AI+tool+review+OR+AI+app+OR+AI+software+release)&hl=en-IN&gl=IN&ceid=IN:en'],['TECH_NEWS','https://news.google.com/rss/search?q=(technology+news+OR+science+technology+OR+consumer+technology)&hl=en-IN&gl=IN&ceid=IN:en'],['ENTERTAINMENT','https://news.google.com/rss/search?q=(film+review+OR+TV+series+review+OR+entertainment+news)&hl=en-IN&gl=IN&ceid=IN:en'],['GAMING','https://news.google.com/rss/search?q=(video+game+review+OR+gaming+news+OR+game+release)&hl=en-IN&gl=IN&ceid=IN:en'],['PRODUCT_REVIEWS','https://news.google.com/rss/search?q=(product+review+OR+smartphone+review+OR+gadget+review+OR+consumer+electronics+review)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_BACKUP_OPENAI','https://openai.com/news/rss.xml'],['AI_BACKUP_GOOGLE','https://blog.google/technology/ai/rss/'],['AI_BACKUP_HF','https://huggingface.co/blog/feed.xml'],['TECH_DIRECT_VERGE_AI','https://www.theverge.com/rss/ai-artificial-intelligence/index.xml'],['TECH_DIRECT_ARSTECH','https://feeds.arstechnica.com/arstechnica/index'],['TECH_DIRECT_TECHCRUNCH','https://techcrunch.com/feed/'],['TECH_DIRECT_BBC','https://feeds.bbci.co.uk/news/technology/rss.xml'],['TECH_DIRECT_ENGADGET','https://www.engadget.com/rss.xml'],['ENTERTAINMENT_VARIETY','https://variety.com/feed/'],['ENTERTAINMENT_THR','https://www.hollywoodreporter.com/feed/'],['GAMING_PCGAMER','https://www.pcgamer.com/rss/'],['GAMING_IGN','https://www.ign.com/rss/v2/articles/feed']]}
 const H=['Time','Status','Feed','RSS Title','Source URL','Article','Category','WP ID','WP URL','Image ID','Notes'];
 function setup() {
   const p = PropertiesService.getScriptProperties();
@@ -116,24 +116,24 @@ function runNewsPipeline(){
 
         // Podcast generation is intentionally disabled. No audio API call is made.
         const post = makePost(article, site, wpToken, imageId);
-        // A WordPress draft now exists. Never continue to another candidate because
-        // a Sheet write, dedupe marker or Telegram notification failed afterwards.
+        // A WordPress post is confirmed public before this block. Never continue to
+        // another candidate because a Sheet write or channel broadcast failed afterwards.
         try { markSeen(item.key); }
-        catch (seenErr) { Logger.log('DRAFT_DEDUPE_MARK_FAILED ' + String(seenErr.message || seenErr)); }
+        catch (seenErr) { Logger.log('PUBLISHED_DEDUPE_MARK_FAILED ' + String(seenErr.message || seenErr)); }
         try {
-          log('DRAFT_CREATED',story.ft,story.title,story.link,article.title,article.category,
+          log('PUBLISHED',story.ft,story.title,story.link,article.title,article.category,
               post.ID || post.id || '',post.URL || post.link || '',imageId,
-              'WordPress draft created; manual editorial review required');
+              'WordPress post published; Telegram channel broadcast attempted');
         } catch (logErr) {
-          Logger.log('DRAFT_LOG_ERROR ' + String(logErr.message || logErr));
+          Logger.log('PUBLISHED_LOG_ERROR ' + String(logErr.message || logErr));
         }
         try {
-          telegram(props, article, story, post);
+          telegramBroadcast(props, article, story, post);
         } catch (notificationErr) {
           const message = String(notificationErr.message || notificationErr).slice(0, 400);
-          Logger.log('TELEGRAM_SEND_EXCEPTION ' + message);
+          Logger.log('TELEGRAM_BROADCAST_EXCEPTION ' + message);
           try {
-            log('TELEGRAM_ERROR',story.ft,story.title,story.link,article.title,article.category,
+            log('TELEGRAM_BROADCAST_ERROR',story.ft,story.title,story.link,article.title,article.category,
                 post.ID || post.id || '',post.URL || post.link || '',imageId,message);
           } catch (_) {}
         }
@@ -993,7 +993,12 @@ function makePost(article, site, token, imageId) {
   const data = JSON.parse(response.getContentText());
   if (data.error) throw Error(JSON.stringify(data.error));
   if (!Number(data.ID || data.id)) {
-    const uncertain = Error('WordPress returned success without a post ID. The API may have created a draft; verify the Posts dashboard before another run.');
+    const uncertain = Error('WordPress returned success without a post ID. A public post may have been created; verify the Posts dashboard before another run.');
+    uncertain.code = 'WP_POST_RESULT_UNCERTAIN';
+    throw uncertain;
+  }
+  if (String(data.status || '').toLowerCase() !== 'publish') {
+    const uncertain = Error('WordPress returned a post ID but did not confirm status=publish. Verify the post in WordPress before another run; this run will not try another candidate.');
     uncertain.code = 'WP_POST_RESULT_UNCERTAIN';
     throw uncertain;
   }
@@ -1025,40 +1030,93 @@ function testTelegramToken() {
     '. This test did not send a message.');
 }
 
-function telegram(props, article, item, post) {
+function telegramApiGet_(token, method, params) {
+  const query = Object.keys(params || {}).map(function (key) {
+    return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]);
+  }).join('&');
+  const response = UrlFetchApp.fetch(
+    'https://api.telegram.org/bot' + token + '/' + method + (query ? '?' + query : ''),
+    { method: 'get', muteHttpExceptions: true, timeoutSeconds: 15 }
+  );
+  let result = {};
+  try { result = JSON.parse(response.getContentText()); } catch (_) {}
+  if (response.getResponseCode() !== 200 || !result.ok) {
+    throw Error('Telegram ' + method + ' failed (HTTP ' + response.getResponseCode() + '): ' +
+      String(result.description || 'Telegram API request failed').slice(0, 250));
+  }
+  return result.result;
+}
+
+function testTelegramBroadcast() {
+  const props = PropertiesService.getScriptProperties();
+  const token = credential_(props, 'TELEGRAM_BOT_TOKEN', 'Telegram bot');
+  if (!/^\d+:[A-Za-z0-9_-]{10,}$/.test(token)) {
+    throw Error('TELEGRAM_BOT_TOKEN must be the raw BotFather token in numeric-id:secret format.');
+  }
+  const channelId = req(props, 'TELEGRAM_CHANNEL_ID').trim();
+  if (!/^@[A-Za-z0-9_]{5,}$/.test(channelId) && !/^-100\d+$/.test(channelId)) {
+    throw Error('TELEGRAM_CHANNEL_ID must be a public channel @username or a private channel ID beginning -100. Do not use your personal chat ID or the bot username.');
+  }
+  const bot = telegramApiGet_(token, 'getMe', {});
+  const chat = telegramApiGet_(token, 'getChat', { chat_id: channelId });
+  if (chat.type !== 'channel') {
+    throw Error('TELEGRAM_CHANNEL_ID resolved to a ' + String(chat.type || 'non-channel') + ', not a Telegram channel.');
+  }
+  const membership = telegramApiGet_(token, 'getChatMember', {
+    chat_id: channelId,
+    user_id: bot.id
+  });
+  const isOwner = membership.status === 'creator';
+  const canPost = isOwner || (membership.status === 'administrator' && membership.can_post_messages === true);
+  if (!canPost) {
+    throw Error('The bot is not an administrator with channel posting permission. Add the bot to the channel as an admin and allow Post Messages, then run this test again.');
+  }
+  Logger.log('Telegram broadcast channel verified: ' + String(chat.title || channelId) +
+    '. Bot @' + String(bot.username || 'unknown') + ' can post. No message was sent.');
+}
+
+function buildTelegramBroadcastMessage_(article, item, post) {
+  const title = String(article.title || '').trim();
+  const articleUrl = String(post.URL || post.link || '').trim();
+  const sourceUrl = String(item.link || '').trim();
+  if (!title || !/^https?:\/\//i.test(articleUrl) || !/^https?:\/\//i.test(sourceUrl)) {
+    throw Error('Telegram broadcast requires a title, published WordPress URL and original source URL.');
+  }
+  const summary = String(article.meta_description || plainTextFromHtml(article.content_html || '')).trim().slice(0, 650);
+  return '📰 <b>अGyan360 पर नई खबर</b>\n\n' +
+    '<b>' + esc(title) + '</b>\n\n' +
+    esc(summary) + '\n\n' +
+    '📂 ' + esc(article.category || 'News') + '\n\n' +
+    '🔗 <a href="' + esc(articleUrl) + '">पूरी खबर पढ़ें</a>\n' +
+    '🧾 <a href="' + esc(sourceUrl) + '">मूल स्रोत</a>';
+}
+
+function telegramBroadcast(props, article, item, post) {
   const rawToken = props.getProperty('TELEGRAM_BOT_TOKEN');
-  const chatId = (props.getProperty('TELEGRAM_CHAT_ID') || '').trim();
-  if (!rawToken || !chatId) {
-    log('TELEGRAM_SKIPPED', '', '', '', article.title || '', article.category || '', '', '', '',
-      'TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured.');
+  const channelId = (props.getProperty('TELEGRAM_CHANNEL_ID') || '').trim();
+  if (!rawToken || !channelId) {
+    log('TELEGRAM_BROADCAST_SKIPPED',item.ft || '',item.title || '',item.link || '',
+      article.title || '',article.category || '',post.ID || post.id || '',
+      post.URL || post.link || '','',
+      'Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID to enable public channel broadcasts.');
     return;
   }
   const token = credential_(props, 'TELEGRAM_BOT_TOKEN', 'Telegram bot');
   if (!/^\d+:[A-Za-z0-9_-]{10,}$/.test(token)) {
-    log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
-      'TELEGRAM_BOT_TOKEN format is invalid. Store the raw BotFather token, not a username, chat ID or API URL.');
-    return;
+    throw Error('TELEGRAM_BOT_TOKEN format is invalid. Store the raw BotFather token from BotFather.');
   }
-  if (chatId.toLowerCase() === 'agyan360_bot' || chatId.toLowerCase() === '@agyan360_bot' ||
-      (!/^-?\d+$/.test(chatId) && !/^@[A-Za-z0-9_]{5,}$/.test(chatId))) {
-    log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
-      'TELEGRAM_CHAT_ID must be a numeric user/group ID or an @channel username, not the bot username.');
-    return;
+  if (!/^@[A-Za-z0-9_]{5,}$/.test(channelId) && !/^-100\d+$/.test(channelId)) {
+    throw Error('TELEGRAM_CHANNEL_ID must be @channelusername or a private channel ID beginning -100.');
   }
-  const message = '📝 <b>Agyan360 Draft Created</b>\n\n<b>' + esc(article.title) +
-    '</b>\nCategory: ' + esc(article.category) +
-    '\nSource: ' + esc(item.title) +
-    '\n' + esc(item.link) +
-    '\n\nDraft: ' + esc(post.URL || post.link || 'WordPress') +
-    '\nFeatured image: ' + (post.featured_image ? 'attached' : 'not attached');
+  const message = buildTelegramBroadcastMessage_(article, item, post);
   const response = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
     method: 'post',
     contentType: 'application/json',
     payload: JSON.stringify({
-      chat_id: chatId,
+      chat_id: channelId,
       text: message,
       parse_mode: 'HTML',
-      disable_web_page_preview: true
+      disable_web_page_preview: false
     }),
     muteHttpExceptions: true,
     timeoutSeconds: 15
@@ -1066,10 +1124,16 @@ function telegram(props, article, item, post) {
   let result = {};
   try { result = JSON.parse(response.getContentText()); } catch (_) {}
   if (response.getResponseCode() !== 200 || !result.ok) {
-    log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
-      'Telegram HTTP ' + response.getResponseCode() + ': ' +
-      String(result.description || 'sendMessage failed').slice(0, 300) +
-      (response.getResponseCode() === 404 ? ' Check TELEGRAM_BOT_TOKEN with testTelegramToken(); use the raw BotFather token only.' : ''));
+    throw Error('Telegram channel broadcast failed (HTTP ' + response.getResponseCode() + '): ' +
+      String(result.description || 'sendMessage failed').slice(0, 300));
+  }
+  try {
+    log('TELEGRAM_BROADCAST_SENT',item.ft || '',item.title || '',item.link || '',
+      article.title || '',article.category || '',post.ID || post.id || '',
+      post.URL || post.link || '', '',
+      'Telegram channel message ID ' + String(result.result.message_id || 'sent'));
+  } catch (logErr) {
+    Logger.log('TELEGRAM_BROADCAST_LOG_ERROR ' + String(logErr.message || logErr));
   }
 }
 
