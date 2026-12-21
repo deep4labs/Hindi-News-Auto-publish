@@ -377,11 +377,24 @@ function publisherNameForFeed(feedCode) {
     AI_BACKUP_OPENAI: 'OpenAI',
     AI_BACKUP_GOOGLE: 'Google',
     AI_BACKUP_HF: 'Hugging Face',
-    TECH_DIRECT_VERGE_AI: 'The Verge',
-    TECH_DIRECT_ARSTECH: 'Ars Technica',
-    TECH_DIRECT_TECHCRUNCH: 'TechCrunch',
-    TECH_DIRECT_BBC: 'BBC News',
-    TECH_DIRECT_ENGADGET: 'Engadget',
+    AI_RESEARCH_OPENAI: 'OpenAI',
+    AI_RESEARCH_GOOGLE: 'Google AI',
+    AI_RESEARCH_HF: 'Hugging Face',
+    AI_DIRECT_VERGE: 'The Verge',
+    AI_DIRECT_ARSTECH: 'Ars Technica',
+    AI_DIRECT_TECHCRUNCH: 'TechCrunch',
+    AI_DIRECT_BBC_TECH: 'BBC News Technology',
+    AI_NEWS: 'Google News AI search',
+    AI_TOOLS: 'Google News AI tools search',
+    AI_WORK_PRO: 'Google News AI work search',
+    AI_STUDENTS_KIDS: 'Google News AI education search',
+    AI_HOME_FAMILY: 'Google News AI home and family search',
+    AI_SENIORS_ACCESS: 'Google News AI accessibility search',
+    AI_BUSINESS: 'Google News AI business search',
+    AI_CREATORS: 'Google News AI creators search',
+    AI_HEALTH_CARE: 'Google News AI healthcare search',
+    AI_PRIVACY_SAFETY: 'Google News AI safety search',
+    AI_AGENTS_AUTOMATION: 'Google News AI agents search',
     ENTERTAINMENT_VARIETY: 'Variety',
     ENTERTAINMENT_THR: 'The Hollywood Reporter',
     GAMING_PCGAMER: 'PC Gamer',
@@ -468,7 +481,9 @@ function recordPublishedAngle_(item,article) {
  const props=PropertiesService.getScriptProperties();
  const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
  const raw=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}');
- const data=dailyAngleCounts_(),angle=String(article.editorial_angle||editorialAngle_(item)).toLowerCase();
+ const data=dailyAngleCounts_();
+ const angleMap={AI_NEWS:'general_ai',AI_TOOLS:'tools_product',AI_FOR_WORK:'work_professionals',AI_FOR_STUDENTS_AND_KIDS:'students_kids',AI_FOR_HOME_AND_FAMILY:'home_family',AI_FOR_HOMEMAKERS:'home_family',AI_FOR_OLDER_ADULTS:'seniors_accessibility',AI_FOR_SMALL_BUSINESS:'business_work',AI_FOR_CREATORS:'creators',AI_FOR_HEALTH_ACCESS:'health_access',AI_SAFETY_AND_PRIVACY:'safety_policy',AI_AGENTS_AND_AUTOMATION:'agents_automation',AI_RESEARCH_AND_MODELS:'research_models'};
+ const angle=angleMap[String(article.editorial_angle||'').toUpperCase()]||editorialAngle_(item);
  data[angle]=Number(data[angle]||0)+1;
  const total=(raw.date===today?Number(raw.total||0):0)+1;
  props.setProperty('AI_DAILY_ANGLE_COUNTS',JSON.stringify({date:today,counts:data,total:total}));
@@ -1085,7 +1100,7 @@ function makeGalleryImage(article, token) {
   const chosen = ranked.find(function(x) { return !x.recent; }) || ranked[0];
   const id = Number(chosen.media.ID || chosen.media.id);
   if (!id) throw Error('Gallery media item has no WordPress media ID.');
-  const used = recentGalleryIds_().concat([String(id)]).slice(-18);
+  const used = recentGalleryIds_().concat([String(id)]).slice(-25);
   props.setProperty('AI_GALLERY_RECENT_IDS',JSON.stringify(used));
   log('IMAGE_GALLERY_FALLBACK_USED','','', '',article.title,article.category,id,'','',
     'Relevant WordPress AI gallery media selected; recent 18 IDs excluded where possible. Gallery candidates=' + gallery.length);
