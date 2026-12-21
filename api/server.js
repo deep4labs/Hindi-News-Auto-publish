@@ -42,6 +42,13 @@ function readJson(req) {
     req.on("error", reject);
   });
 }
+function secureTokenMatch(provided, expected) {
+  if (!expected || typeof provided !== "string") return false;
+  const supplied = Buffer.from(provided, "utf8");
+  const configured = Buffer.from(expected, "utf8");
+  return supplied.length > 0 && supplied.length === configured.length &&
+    crypto.timingSafeEqual(supplied, configured);
+}
 function allowRate(req) {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0];
   const now = Date.now();
@@ -358,7 +365,7 @@ const app = http.createServer(async function (req, res) {
   try {
     const body = await readJson(req);
     if (url.pathname === "/api/generate-image") {
-      if (!IMAGE_TOKEN || req.headers["x-agyan360-token"] !== IMAGE_TOKEN) return reply(res, 401, { error: "Media automation is not authorized." });
+      if (!secureTokenMatch(req.headers["x-agyan360-token"], IMAGE_TOKEN)) return reply(res, 401, { error: "Media automation is not authorized." });
       return reply(res, 200, await generateImage(body));
     }
     return reply(res, 200, await factCheck(body));
@@ -372,4 +379,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app };
+module.exports = { app, secureTokenMatch };
