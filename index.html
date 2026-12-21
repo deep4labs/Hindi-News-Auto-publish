@@ -58,8 +58,8 @@ button{cursor:pointer}
 .nav-inner a:hover,.nav-inner a[aria-current="page"]{background:rgba(255,255,255,.07);border-bottom-color:var(--gold)}
 .updates{margin-block:17px 19px;background:var(--surface);border:1px solid var(--line);border-radius:8px;display:flex;align-items:stretch;overflow:hidden;box-shadow:0 3px 12px rgba(16,38,61,.035)}
 .updates-label{flex:0 0 auto;display:flex;align-items:center;padding:10px 15px;background:var(--red);color:white;font-size:11px;letter-spacing:.8px;font-weight:800}
-.updates-track{display:flex;align-items:center;gap:25px;min-width:0;overflow:hidden;padding:0 15px;white-space:nowrap}
-.update-link{font-size:13px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.updates-track{display:flex;align-items:center;gap:25px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:0 15px;white-space:nowrap}
+.updates-track::-webkit-scrollbar{display:none}.update-link{flex:0 0 auto;max-width:min(440px,55vw);font-size:13px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .update-link:before{content:"•";color:var(--gold);padding-right:9px}
 .page-intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:7px 0 16px}
 .kicker{font-size:10px;letter-spacing:2px;color:var(--gold);font-weight:800;text-transform:uppercase}
@@ -67,8 +67,8 @@ button{cursor:pointer}
 .feed-status{font-size:11px;color:var(--muted);text-align:right}
 .feature-layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(270px,.85fr);gap:18px;margin-bottom:32px}
 .lead-card,.side-stories,.news-card,.sidebar-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
-.lead-card{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(280px,.86fr);min-height:360px}
-.lead-media{min-width:0;aspect-ratio:16/9;background:var(--soft);position:relative;overflow:hidden}
+.lead-card{display:grid;align-items:start;grid-template-columns:minmax(0,1.14fr) minmax(280px,.86fr)}
+.lead-media{align-self:start;min-width:0;width:100%;aspect-ratio:16/9;background:var(--soft);position:relative;overflow:hidden}
 .lead-media img{display:block;width:100%;height:100%;aspect-ratio:16/9;object-fit:cover}
 .media-fallback{width:100%;height:100%;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#142e47,#294d68);color:#f2ddb4;text-align:center;padding:18px}
 .media-fallback strong{font-size:13px;letter-spacing:2px}
@@ -409,6 +409,16 @@ function renderUpdates(posts){
  $("#updatesLabel").textContent=breaking.length?"ब्रेकिंग":"ताज़ा अपडेट";
  $("#updatesTrack").innerHTML=list.length?list.map(post=>'<a class="update-link" href="'+esc(safeUrl(post.URL))+'" target="_blank" rel="noopener noreferrer">'+esc(toText(post.title))+'</a>').join(""):'<span class="update-link">अभी कोई खबर उपलब्ध नहीं है।</span>';
 }
+function attachImageFallbacks(root){
+ root.querySelectorAll("img").forEach(img=>{
+  img.addEventListener("error",()=>{
+   const box=img.parentElement;
+   if(!box)return;
+   const label=box.dataset.fallbackLabel||"NEWS";
+   box.innerHTML='<div class="media-fallback" role="img" aria-label="अGyan360 '+esc(label)+' visual"><strong>अGyan360</strong><span>'+esc(label.toUpperCase())+'</span></div>';
+  },{once:true});
+ });
+}
 function renderFeature(posts){
  const area=$("#featureLayout");
  const pool=posts.slice();
@@ -427,6 +437,7 @@ function renderFeature(posts){
   (secondary.length?secondary.map(miniStory).join(""):'<p class="hint">अन्य खबरें जल्द उपलब्ध होंगी।</p>')+'</aside>';
  area.dataset.leadId=String(lead.ID||"");
  area.dataset.secondaryIds=secondary.map(post=>String(post.ID||"")).join(",");
+ attachImageFallbacks(area);
 }
 function renderGrid(){
  const all=filteredPosts();
@@ -441,6 +452,7 @@ function renderGrid(){
  const visible=display.slice(0,state.visible);
  $("#resultCount").textContent=display.length+" खबरें";
  $("#newsGrid").innerHTML=visible.length?visible.map(storyCard).join(""):'<div class="empty-state">इस विषय में अभी कोई खबर उपलब्ध नहीं है। दूसरा विषय चुनें या खोज बदलें।</div>';
+ attachImageFallbacks($("#newsGrid"));
  $("#loadMore").hidden=display.length<=state.visible;
  $("#loadMore").textContent="और खबरें देखें ("+Math.min(state.visible,display.length)+" / "+display.length+")";
 }
