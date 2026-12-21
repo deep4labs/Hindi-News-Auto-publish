@@ -7,7 +7,7 @@ Agyan360 Hindi newsroom automation uses Google Apps Script and a small Node API 
 RSS discovery → source-quality gate → Hindi article generation → optional featured image → WordPress **Draft** → Google Sheets log → Telegram notification.
 
 - Text provider order: Groq (OpenAI GPT-OSS 120B) → Gemini 3.8 Flash → OpenRouter.
-- RSS feeds retry with backoff.
+- RSS feeds retry with backoff. The YouTube creator feed is not used for article publishing because its RSS teasers are not sufficient source evidence.
 - A story is eligible only when its publisher can be identified, the source URL is valid, and the RSS summary contains at least 260 characters. Social-platform posts/creator feeds are rejected as article sources.
 - AI must reject thin teasers and cannot claim to have opened or read the full linked article. Articles are limited to facts in the supplied RSS title and summary.
 - WordPress posts are always created with status `draft`. Nothing is auto-published.
