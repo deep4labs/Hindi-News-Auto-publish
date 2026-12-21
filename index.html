@@ -245,7 +245,7 @@ button{cursor:pointer}
 <nav class="main-nav" aria-label="मुख्य नेविगेशन">
  <div class="container nav-inner">
   <a href="./" aria-current="page">होम</a>
-  <a href="#latest" data-nav-topic="ai-tech">AI & Technology</a>
+  <a href="#latest" data-nav-topic="news">News</a><a href="#latest" data-nav-topic="ai-tech">AI & Technology</a>
   <a href="#latest" data-nav-topic="science">Science & Explainers</a>
   <a href="#latest" data-nav-topic="entertainment">Entertainment</a>
   <a href="#latest" data-nav-topic="gaming">Gaming</a>
@@ -274,6 +274,7 @@ button{cursor:pointer}
    </div>
    <div class="filters" id="filters" aria-label="विषय के अनुसार खबरें">
     <button class="filter" type="button" data-topic="all" aria-pressed="true">सभी विषय</button>
+    <button class="filter" type="button" data-topic="news" aria-pressed="false">News</button>
     <button class="filter" type="button" data-topic="ai-tech" aria-pressed="false">AI & Technology</button>
     <button class="filter" type="button" data-topic="science" aria-pressed="false">Science</button>
     <button class="filter" type="button" data-topic="entertainment" aria-pressed="false">Entertainment</button>
@@ -340,18 +341,20 @@ function taxonomyMatch(post,words){
  });
 }
 function groupOf(post){
- const names=categoriesOf(post).map(item=>(item.name+" "+item.slug).toLowerCase());
+ const categories=categoriesOf(post);
+ const names=categories.map(item=>(item.name+" "+item.slug).toLowerCase());
  if(names.some(x=>/gaming|game-review/.test(x)))return "gaming";
  if(names.some(x=>/entertainment|film|tv-review/.test(x)))return "entertainment";
  if(names.some(x=>/product-review|consumer-tech-review|ai-product-review/.test(x)))return "reviews";
- if(names.some(x=>/how-to|tutorial|hack|comparison|explainer|guide/.test(x)))return "how-to";
  if(names.some(x=>/science/.test(x)))return "science";
+ if(names.some(x=>/how-to|tutorial|hack|comparison|explainer|guide/.test(x)))return "how-to";
  if(names.some(x=>/technology|\btech\b|\bai\b|artificial-intelligence|automation|agent|model|startup|career|education/.test(x)))return "ai-tech";
+ if(categories.some(item=>item.slug==="news"||item.slug==="general-news"))return "news";
  return "other";
 }
 function groupLabel(post){
  const group=groupOf(post);
- return ({"ai-tech":"AI & Technology",science:"Science & Explainers",entertainment:"Entertainment",gaming:"Gaming",reviews:"Reviews","how-to":"How-To & Guides",other:"News"})[group];
+ return ({"ai-tech":"AI & Technology",science:"Science & Explainers",entertainment:"Entertainment",gaming:"Gaming",reviews:"Reviews","how-to":"How-To & Guides",news:"News",other:"अन्य"})[group];
 }
 function isEditorPick(post){return Boolean(post.sticky===true||post.sticky===1||taxonomyMatch(post,["editor-pick","editors-pick","editor-choice","featured-story"]))}
 function isBreaking(post){return taxonomyMatch(post,["breaking-news","breaking","urgent-news"])}
