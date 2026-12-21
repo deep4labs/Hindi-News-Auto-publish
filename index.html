@@ -466,7 +466,10 @@ function renderFeature(posts){
  if(!pool.length){area.innerHTML='<div class="empty-state">अभी कोई प्रकाशित खबर उपलब्ध नहीं है।</div>';return}
  const latestDate=new Date(pool[0].date||0).getTime();
  const editorPick=pool.find(post=>isEditorPick(post)&&Number.isFinite(new Date(post.date||0).getTime())&&latestDate-new Date(post.date).getTime()<7*86400000);
- const lead=editorPick||pool[0];
+ // A lead story must have a usable HTTPS featured image whenever one exists.
+ // Do not let a text-only newest post create a large branded placeholder in the hero.
+ const hasFeaturedImage=post=>safeUrl(post.featured_image)!=="#";
+ const lead=(editorPick&&hasFeaturedImage(editorPick))?editorPick:(pool.find(hasFeaturedImage)||editorPick||pool[0]);
  const secondary=pool.filter(post=>String(post.ID)!==String(lead.ID)).slice(0,3);
  const leadLabel=isEditorPick(lead)?"संपादक की पसंद":"मुख्य खबर";
  area.innerHTML='<article class="lead-card">'+mediaMarkup(lead,"lead-media")+
