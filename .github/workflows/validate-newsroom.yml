@@ -1,0 +1,39 @@
+name: Validate Agyan360 Newsroom
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax-and-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate Render API syntax
+        run: node --check api/server.js
+      - name: Validate Apps Script syntax and safety invariants
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const source = fs.readFileSync('apps-script/Agyan360_Newsroom_Autopilot.gs', 'utf8');
+
+          new Function(source);
+          assert.ok(source.includes('Object.keys(props).forEach'));
+          assert.ok(!source.includes('getProperties().forEach'));
+          assert.ok(source.includes('/^-?\\d+$/'));
+          assert.ok(source.includes('function stopAutoRun()'));
+          assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
+          assert.ok(source.includes('function isEligibleStory(item)'));
+          assert.ok(source.includes('summary.length >= 260'));
+          assert.ok(source.includes("status:'draft'"));
+
+          console.log('Apps Script parses and newsroom safety checks passed.');
+          NODE
