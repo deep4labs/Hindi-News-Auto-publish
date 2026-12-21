@@ -673,7 +673,7 @@ function asciiDigits_(value) {
 }
 
 function numericTokens_(value) {
-  const matches = asciiDigits_(value).match(/(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g) || [];
+  const matches = asciiDigits_(value).match(/(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.\d+)?/g) || [];
   return new Set(matches.map(function(token) {
     let normalized = token.replace(/,/g, '');
     if (normalized.indexOf('.') !== -1) {
