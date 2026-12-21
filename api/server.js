@@ -49,6 +49,13 @@ function allowRate(req) {
   if (!entry || now - entry.started > 600000) entry = { started: now, count: 0 };
   entry.count += 1;
   counters.set(ip, entry);
+  // Bound the in-memory limiter map on long-lived instances.
+  if (counters.size > 5000) {
+    for (const [key, value] of counters) {
+      if (now - value.started > 600000) counters.delete(key);
+    }
+    while (counters.size > 6000) counters.delete(counters.keys().next().value);
+  }
   return entry.count <= 20;
 }
 async function gemini(model, parts, imageOutput) {
@@ -208,7 +215,7 @@ async function generateImage(body) {
       const r = await fetch("https://api.openai.com/v1/images/generations", {
         method: "POST",
         headers: { "Authorization": "Bearer " + OPENAI_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", prompt: safePrompt, size: "1536x1024", quality: "low", n: 1 }),
+        body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", prompt: safePrompt, size: "1536x864", quality: "low", n: 1 }),
         signal: AbortSignal.timeout(120000)
       });
       const data = await r.json().catch(() => ({}));
@@ -335,7 +342,14 @@ const app = http.createServer(async function (req, res) {
         urlFactCheck: Boolean(FACTCHECK_KEY),
         imageFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
         videoFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
-        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN), podcastAudioGeneration: false
+        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN),
+        imageProviderQuotaVerified: false,
+        podcastAudioGeneration: false
+      },
+      notes: {
+        imageProviderQuota: "Health checks confirm that credentials are present; they do not test provider quota, billing, or image-generation availability.",
+        factCheck: "Published ClaimReview lookup requires GOOGLE_FACT_CHECK_API_KEY. No match is not a truth verdict."
+
       }
     });
   }
