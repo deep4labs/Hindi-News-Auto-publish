@@ -4,24 +4,25 @@ Agyan360 Hindi newsroom automation uses Google Apps Script and a small Node API 
 
 ## Pipeline
 
-RSS discovery → Hindi article generation → Gemini image generation → WordPress **Draft** → Google Sheets log → Telegram notification.
+RSS discovery → source-quality gate → Hindi article generation → optional featured image → WordPress **Draft** → Google Sheets log → Telegram notification.
 
-- Text provider order: Groq → Gemini → OpenRouter.
-- RSS requests retry with backoff and include additional AI publisher feeds.
-- Generated articles must be fact-limited to the supplied RSS data; thin or unsupported stories should be rejected.
-- WordPress posts are always created with status draft. Nothing is auto-published.
-- Podcast/audio generation is disabled and removed from the newsroom workflow.
-- Duplicate checks use normalized source URLs and RSS titles.
-- Apps Script schedules the next run with after(80 * 60 * 1000); Apps Script treats this as a minimum delay, so exact wall-clock timing can drift.
+- Text provider order: Groq (OpenAI GPT-OSS 120B) → Gemini 3.8 Flash → OpenRouter.
+- RSS feeds retry with backoff.
+- A story is eligible only when its publisher can be identified, the source URL is valid, and the RSS summary contains at least 260 characters. Social-platform posts/creator feeds are rejected as article sources.
+- AI must reject thin teasers and cannot claim to have opened or read the full linked article. Articles are limited to facts in the supplied RSS title and summary.
+- WordPress posts are always created with status `draft`. Nothing is auto-published.
+- Featured-image generation is optional. The Render API tries Gemini image generation first and OpenAI image generation second when the relevant keys are configured. When the image provider has no quota and no fallback key is configured, the draft may be created without an image.
+- Duplicate checks use normalized source URLs and RSS titles; stored URL properties are read as an object, not as an array.
+- Automatic scheduling is **off by default**. Run `startAutoRun()` to enable the 80-minute minimum-delay schedule, or `stopAutoRun()` to disable it and remove its triggers.
 
 ## Source files
 
-- Apps Script: apps-script/Agyan360_Newsroom_Autopilot.gs
-- Render API: api/server.js
-- Render API setup: api/README.md
-- Operational status: NEWSROOM_AUTOMATION_STATUS.md
+- Apps Script: `apps-script/Agyan360_Newsroom_Autopilot.gs`
+- Render API: `api/server.js`
+- Render API setup: `api/README.md`
+- Operational status: `NEWSROOM_AUTOMATION_STATUS.md`
 
-GitHub commits do not automatically update the separate Google Apps Script project. Copy/import the reviewed Apps Script source into the actual Apps Script editor.
+GitHub commits do not automatically update the separate Google Apps Script project. Copy/import the reviewed Apps Script source into the actual Apps Script editor, then run `stopAutoRun()` once to remove any old recurring trigger before testing.
 
 ## Security
 
@@ -29,4 +30,4 @@ Never commit API keys, WordPress OAuth secrets, access tokens, Telegram bot toke
 
 ## Verification status
 
-The repair branch contains source changes and static syntax parsing was performed. Live OAuth, WordPress media/post creation, AI provider calls, Sheets writes, and Telegram delivery still require the owner's credentials and an end-to-end run.
+The Apps Script source was parsed and its key safety invariants were checked. A GitHub Actions workflow has also been added for ongoing syntax checks. Live WordPress scope access, media/post creation, AI provider calls, Sheets writes, and Telegram delivery still require the owner's credentials and an end-to-end run. A successful GitHub commit is not proof of a live pipeline run.
