@@ -41,7 +41,7 @@ RSS headlines/snippets are discovery leads, not sufficient proof for every detai
 ## Deployment
 The repository is `deep4labs/Hindi-News-Auto-publish`; Render static site is `https://agyan360.onrender.com`. GitHub commits, Render deployment, Apps Script activation, and a successful live test are separate milestones.
 
-## Image API failover and podcast audio — implementation added
+## Image API failover and podcast status
 - Image API provider order: Gemini image model first, OpenAI Image API fallback when `OPENAI_API_KEY` is configured.
 - If both image providers fail, the Apps Script flow logs the image error and continues with a text-only WordPress draft (`imageRequired:false`).
 - New protected endpoint: `POST /api/generate-audio`.
@@ -51,3 +51,14 @@ The repository is `deep4labs/Hindi-News-Auto-publish`; Render static site is `ht
 - Required shared secret: `AGYAN360_AUTOMATION_TOKEN` on Render and Apps Script.
 - Not yet verified: Render deployment, secret configuration, live provider calls, WordPress media upload, audio playback, and importing the latest Apps Script file into the actual Google Apps Script project.
 - Audio is synthetic; the embedded player labels it as AI-generated. This is not yet a standalone podcast RSS feed or a separate podcast distribution submission.
+
+
+## Repair branch: `fix/newsroom-oauth-and-pipeline`
+
+- Adds a server-side WordPress.com Authorization Code callback to the existing native Node HTTP server (no Express dependency).
+- Adds retry/backoff and official AI-source backup RSS feeds.
+- Removes podcast generation from Apps Script and Render.
+- Corrects Sheets ID fallback, URL/title duplicate checks, Telegram draft wording and recipient validation.
+- Keeps the WordPress post status fixed to `draft`.
+- The OAuth callback requires new Render environment variables and a matching WordPress Developer Console redirect URI. See `api/README.md`.
+- This branch has not been deployed or tested against live WordPress credentials, provider API keys, Google Sheets or Telegram.
