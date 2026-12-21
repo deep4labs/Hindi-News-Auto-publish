@@ -450,7 +450,7 @@ function renderGrid(){
  const moreAvailable=state.query?state.searchHasMore:state.hasMore;
  $("#resultCount").textContent=state.loadingSearch?"खोज जारी…":display.length+" खबरें";
  const emptyMessage=state.loadingSearch?"आपकी खबरें खोजी जा रही हैं…":"इस विषय में अभी कोई खबर उपलब्ध नहीं है। दूसरा विषय चुनें या खोज बदलें।";
- $("#newsGrid").innerHTML=visible.length?visible.map(storyCard).join():'<div class="empty-state">'+emptyMessage+'</div>';
+ $("#newsGrid").innerHTML=visible.length?visible.map(storyCard).join(""):'<div class="empty-state">'+emptyMessage+'</div>';
  attachImageFallbacks($("#newsGrid"));
  $("#loadMore").hidden=display.length<=state.visible&&!moreAvailable;
  $("#loadMore").disabled=state.loadingMore||state.loadingSearch;
