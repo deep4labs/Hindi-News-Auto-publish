@@ -8,9 +8,9 @@ Use only `Agyan360_Newsroom_Autopilot.gs` for the current workflow. `Agyan360_AI
 
 ## Pipeline
 
-RSS feeds → publisher article page → article text extraction → Hindi article via Groq/Gemini/OpenRouter → source-number consistency check → optional Render image generation → WordPress public post → Google Sheets → Telegram channel broadcast.
+AI-only RSS source mix (model launches, tools, research, work productivity, kids/students, home/family, homemakers, seniors/accessibility, business, creators, healthcare, privacy/safety, agents) → publisher page → article extraction → high-value Hindi AI news/explainer via Groq/Gemini/OpenRouter → numeric/source check → fresh AI image or relevant WordPress gallery fallback → public post → Sheets → Telegram `@agyan360`.
 
-WordPress status is hardcoded to `publish`. Each accepted story becomes public as soon as WordPress confirms `status=publish`. The automatic 80-minute schedule is still disabled by default; `runNewsPipeline()` itself publishes a public post when run manually.
+WordPress status is `publish`. The pipeline rejects vague non-AI, clickbait, rumor and low-importance items; importance scoring prioritizes substantial model/tool/research, safety/policy, real-world use and productivity updates. Editorial angle tags vary across professionals, students/kids, home/family/homemakers, older adults, small business, creators and safety/accessibility. A daily angle counter favors less-covered audiences. Code caps publication at 18/day; an 80-minute trigger yields roughly 18 opportunities. Automatic schedule remains disabled by default.
 
 ## Script Properties
 
@@ -28,7 +28,7 @@ At least one text provider key:
 
 Optional Telegram:
 - `TELEGRAM_BOT_TOKEN`
-- `TELEGRAM_CHANNEL_ID`: a public channel `@username` or private channel ID beginning `-100`. The bot must be an administrator with Post Messages permission. The bot username and private `TELEGRAM_CHAT_ID` are not channel destinations.
+- `TELEGRAM_CHANNEL_ID`: a public channel `@username` or private channel ID beginning `-100`. The bot must be an administrator with Post Messages permission. The bot username and private `TELEGRAM_CHAT_ID` are not channel destinations. The code's channel default is `@agyan360`; verify it is the intended channel and the bot has posting rights.
 
 ## One-time install / safe first run
 
@@ -39,8 +39,9 @@ Optional Telegram:
 5. Run `testWPToken()` (read-only: checks the site's posts endpoint; it does not create a post). If it reports `invalid_token`, use the Agyan360 Render OAuth start page to create a new token; do not use a ChatGPT connector token, Client ID, Client Secret or authorization code.
 6. Run `testTelegramToken()` (read-only `getMe`; no message is sent).
 7. Set `TELEGRAM_CHANNEL_ID` and add the bot to that channel as an administrator with Post Messages permission; then run `testTelegramBroadcast()` (read-only `getChat` and `getChatMember`; no message is sent).
-8. Run `runNewsPipeline()` once manually. **This creates a public WordPress post and attempts a Telegram channel broadcast.**
-9. Verify the published post, image, Newsroom Log and channel message. Only after these live checks pass, run `startAutoRun()` to enable recurring public publication.
+8. Run `seedAIGalleryBatch()` repeatedly. Each run generates/uploads up to 2 of the 25 labeled images; the Script Property `AI_GALLERY_SEED_INDEX` tracks progress. Image-provider quota/key must be available. Verify the WordPress Media Library contains 25 items with `AGYAN360_AI_GALLERY` in their description.
+9. Run `runNewsPipeline()` once manually. **This creates a public WordPress post and attempts a Telegram channel broadcast.**
+10. Verify article importance/angle, featured image relevance, WordPress post, Newsroom Log and channel message. Only after these live checks pass, run `startAutoRun()` to enable recurring public publication.
 
 ## Logs and safety
 
@@ -49,6 +50,11 @@ Optional Telegram:
 - `FACT_CHECK_REJECT`: generated numbers not found in publisher evidence.
 - `PUBLISHED`: WordPress returned a post ID and explicitly confirmed `status=publish`.
 - `TELEGRAM_BROADCAST_SENT`, `TELEGRAM_BROADCAST_SKIPPED`, `TELEGRAM_BROADCAST_ERROR`: public channel delivery state.
-- `IMAGE_ERROR`: optional featured-image state.
+- `IMAGE_GENERATED`: fresh AI image was generated and uploaded.
+- `IMAGE_GENERATION_FAILED`: fresh image provider failed; the gallery fallback is now being attempted.
+- `IMAGE_GALLERY_FALLBACK_USED`: relevant gallery media ID selected while excluding recent 18 IDs where possible.
+- `AI_GALLERY_SEEDED`: a unique topical image was generated and saved to WordPress Media Library.
+- `IMAGE_ERROR`: both fresh generation and gallery selection failed; image remains optional.
+- `DAILY_TARGET_REACHED`: 18 public posts already made today.
 
 The numeric guard is conservative consistency checking, not independent fact verification. The system does not independently verify every fact, quote or implication. Because public publishing is enabled, articles go live without a separate human approval step; monitor them and promptly correct/remove errors. Keep all tokens in Script Properties, never in source code or GitHub.
