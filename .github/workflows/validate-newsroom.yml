@@ -18,6 +18,72 @@ jobs:
           node-version: 20
       - name: Validate Render API syntax
         run: node --check api/server.js
+      - name: Smoke test API routes and website scripts
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { app } = require('./api/server.js');
+
+          function inlineScripts(html) {
+            return [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+              .filter(match => !/application\\/ld\\+json/i.test(match[1]))
+              .map(match => match[2])
+              .filter(script => script.trim());
+          }
+
+          const homepage = require('node:fs').readFileSync('index.html', 'utf8');
+          const factPage = require('node:fs').readFileSync('fact-check.html', 'utf8');
+          assert.match(homepage, /id=["']breakingText["']/);
+          assert.match(homepage, /id=["']breakingLink["']/);
+          assert.ok(homepage.includes('document.addEventListener("click"'));
+          assert.ok(!homepage.includes('\\\\ndocument.addEventListener'));
+          inlineScripts(homepage).forEach(script => new Function(script));
+          inlineScripts(factPage).forEach(script => new Function(script));
+          assert.ok(factPage.includes('function syncRequiredFields()'));
+          assert.ok(factPage.includes('syncRequiredFields();'));
+
+          (async function () {
+            const server = app.listen(0, '127.0.0.1');
+            try {
+              await new Promise(resolve => server.once('listening', resolve));
+              const base = 'http://127.0.0.1:' + server.address().port;
+              const healthResponse = await fetch(base + '/healthz');
+              assert.equal(healthResponse.status, 200);
+              const health = await healthResponse.json();
+              assert.equal(health.ok, true);
+              assert.equal(typeof health.configured.wordpressOAuth, 'boolean');
+
+              const missingUrlResponse = await fetch(base + '/api/fact-check', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type: 'url', claim: 'A sufficiently clear test claim' })
+              });
+              assert.equal(missingUrlResponse.status, 400);
+              const missingUrl = await missingUrlResponse.json();
+              assert.match(missingUrl.error, /URL/);
+
+              const badClaimResponse = await fetch(base + '/api/fact-check', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type: 'text', claim: 'tiny' })
+              });
+              assert.equal(badClaimResponse.status, 400);
+
+              const unauthorizedImageResponse = await fetch(base + '/api/generate-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt: 'A sufficiently detailed editorial illustration prompt' })
+              });
+              assert.equal(unauthorizedImageResponse.status, 401);
+              console.log('API health, URL validation, claim validation and image authorization passed.');
+            } finally {
+              await new Promise(resolve => server.close(resolve));
+            }
+          })().catch(error => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          NODE
       - name: Validate Apps Script syntax and safety invariants
         run: |
           node <<'NODE'
