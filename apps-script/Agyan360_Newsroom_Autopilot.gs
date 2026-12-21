@@ -80,32 +80,35 @@ function runNewsPipeline(){
     for (let i = 0; i < Math.min(all.length, 6); i++) {
       const item = all[i];
       try {
-        const article = makeArticle(item, groqKey);
+        const story = fetchPublisherArticle(item);
+        if (!story) continue;
+
+        const article = makeArticle(story, groqKey);
         if (!article || article.reject || !C.cats.includes(article.category)) {
-          log('REJECT',item.ft,item.title,item.link,article && article.title || '',
+          log('REJECT',story.ft,story.title,story.link,article && article.title || '',
               article && article.category || '','','','',
               article && (article.rejection_reason || article.reason) ||
-              'Not relevant or insufficient source evidence');
+              'AI rejected the publisher article or returned an invalid category');
           continue;
         }
-        check(article, item);
+        check(article, story);
 
         let imageId = '';
         try {
           imageId = makeImage(article, wpToken);
         } catch (imageErr) {
-          log('IMAGE_ERROR',item.ft,item.title,item.link,article.title,article.category,
+          log('IMAGE_ERROR',story.ft,story.title,story.link,article.title,article.category,
               '','','',String(imageErr.message || imageErr));
           if (C.imageRequired) continue;
         }
 
         // Podcast generation is intentionally disabled. No audio API call is made.
         const post = makePost(article, site, wpToken, imageId);
-        log('DRAFT_CREATED',item.ft,item.title,item.link,article.title,article.category,
+        log('DRAFT_CREATED',story.ft,story.title,story.link,article.title,article.category,
             post.ID || post.id || '',post.URL || post.link || '',imageId,
             'WordPress draft created; manual editorial review required');
         markSeen(item.key);
-        telegram(props, article, item, post);
+        telegram(props, article, story, post);
         return;
       } catch (itemErr) {
         log('ITEM_ERROR',item.ft,item.title,item.link,'','','','','',
@@ -473,22 +476,24 @@ function fetchPublisherArticle(item) {
 
 function makeArticle(x, groqKey) {
   const prompt = [
-    'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम editor हैं। उपलब्ध RSS सामग्री के आधार पर मौलिक, तथ्यपरक हिंदी रिपोर्ट या उपयोगी explainer लिखें।',
+    'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम editor हैं। अब आपको publisher की मूल article page से निकाला गया source text दिया गया है। उसी के आधार पर मौलिक, तथ्यपरक हिंदी रिपोर्ट या उपयोगी explainer लिखें।',
     'विषय: technology, AI, science, consumer products, product reviews, entertainment, films/TV, gaming, how-to, education, business, careers और उपयोगी explainers।',
     'केवल ये categories चुनें: ' + C.cats.join(', '),
-    'सबसे महत्वपूर्ण नियम: headline और RSS summary ही उपलब्ध evidence हैं। लिंक खोला/पढ़ा/देखा है ऐसा दावा न करें। RSS में मौजूद नहीं facts, dates, quotes, statistics, product prices, specifications, names, promises या eyewitness details न जोड़ें।',
-    'यदि सामग्री केवल headline, promotional teaser, social post, अधूरी सूचना या बहुत कम facts देती है तो reject=true करें। Generic filler, अनुमानित checklist, बेकार सामान्य सलाह या बिना evidence के “details unavailable” वाले लंबे पैराग्राफ न लिखें।',
-    'जो बातें स्रोत में साफ हैं उन्हें ही लिखें; जो स्पष्ट नहीं हैं उन्हें साफ तौर पर अज्ञात बताएं। Hard news neutral और non-sensational हो। Product/movie/game reviews को वास्तविक इस्तेमाल/देखने का झूठा दावा न बनाएं; केवल उपलब्ध विवरण के आधार पर analysis करें।',
-    'मौलिक हिंदी लेख लिखें, स्रोत की नकल/शाब्दिक अनुवाद नहीं। स्रोत का नाम और clickable source link अवश्य दें।',
+    'Publisher page का text प्राथमिक evidence है। RSS headline/summary केवल पहचान और context के लिए हैं। अगर publisher page का text अधूरा, paywall, login page, generic homepage या असंबंधित हो तो reject=true करें।',
+    'केवल source text में मौजूद facts लिखें। Dates, quotes, statistics, product prices, specifications, names, promises, eyewitness details या context न गढ़ें। जो बात स्रोत में नहीं है उसे अज्ञात बताएं।',
+    'Generic filler, अनुमानित checklist, बेकार सामान्य सलाह या बिना evidence के लंबे पैराग्राफ न लिखें। Hard news neutral और non-sensational हो। Product/movie/game reviews को वास्तविक इस्तेमाल/देखने का झूठा दावा न बनाएं; उपलब्ध स्रोत विवरण के आधार पर analysis करें।',
+    'मौलिक हिंदी लेख लिखें, source copy या लंबा अनुवाद नहीं। Publisher का नाम और original article का clickable link दें।',
     'HTML में केवल h2,h3,p,ul,ol,li,strong,a tags प्रयोग करें। JSON keys: reject, rejection_reason, title, slug, category, content_html, meta_description, source_name, source_url, tags, image_prompt.',
     'image_prompt English में 16:9 editorial illustration/product image concept हो; topic-accurate, no text/logo/watermark, no fake documentary scene, no real-person likeness, no graphic violence.',
     'Feed: ' + x.ft,
     'Headline: ' + x.title,
-    'RSS summary: ' + x.summary,
-    'Publication date: ' + (x.date || ''),
-    'Publisher: ' + (x.author || ''),
-    'Publisher URL: ' + (x.publisherUrl || ''),
-    'Article URL: ' + x.link
+    'Publisher: ' + x.author,
+    'Article URL: ' + x.link,
+    'Publisher article title: ' + (x.publisherArticleTitle || ''),
+    'Publisher byline: ' + (x.publisherArticleByline || ''),
+    'Publisher date: ' + (x.publisherArticleDate || ''),
+    'RSS teaser: ' + (x.summary || ''),
+    'EXTRACTED PUBLISHER ARTICLE TEXT:\n' + x.publisherArticleText
   ].join('\n\n');
 
   const props = PropertiesService.getScriptProperties();
@@ -496,7 +501,7 @@ function makeArticle(x, groqKey) {
   const openRouterKey = props.getProperty('OPENROUTER_API_KEY') || '';
   const openRouterModel = props.getProperty('OPENROUTER_MODEL') || 'openrouter/free';
   const messages = [
-    { role: 'system', content: 'Return valid JSON only. Do not invent facts. Reject insufficient source material.' },
+    { role: 'system', content: 'Return valid JSON only. Use only the supplied publisher article text. Reject thin or unrelated source pages. Never invent facts.' },
     { role: 'user', content: prompt }
   ];
   const providers = [
@@ -519,7 +524,7 @@ function makeArticle(x, groqKey) {
       key: geminiKey,
       headers: { 'x-goog-api-key': geminiKey },
       body: {
-        systemInstruction: { parts: [{ text: 'Return valid JSON only. Do not invent facts. Reject insufficient source material.' }] },
+        systemInstruction: { parts: [{ text: 'Return valid JSON only. Use only supplied publisher article text. Reject thin or unrelated source pages. Never invent facts.' }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.2,
@@ -599,6 +604,9 @@ function check(article, item) {
   const sourceProblem = sourceEligibilityReason(item);
   if (sourceProblem) {
     throw Error('Source evidence rejected: ' + sourceProblem);
+  }
+  if (!item.publisherArticleText || item.publisherArticleText.length < 700) {
+    throw Error('Publisher article text is missing or too short.');
   }
   if (article.content_html.length < 1200 || (article.content_html.match(/<p\b/gi) || []).length < 3) {
     throw Error('Article body is too short or lacks a useful paragraph structure.');
