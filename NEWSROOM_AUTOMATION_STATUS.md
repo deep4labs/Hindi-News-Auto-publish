@@ -11,8 +11,10 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 ## Repairs committed to main
 
 - Fixed the duplicate-check bug: Script Properties are iterated with `Object.keys(getProperties())`.
-- Added a source-quality gate: publisher name and direct publisher URL must be present, the cleaned RSS summary must be at least 140 characters, and social-platform sources are rejected. The earlier 260-character threshold was too strict for many RSS feeds.
-- Added per-feed FEED_SCAN diagnostics: fetched, accepted, duplicate, rejected-for-source-quality, blocked, and missing-URL counts. These rows show why a run reaches NO_ITEMS.
+- Added per-feed FEED_SCAN diagnostics: fetched, accepted, duplicate, rejected-for-source-quality, blocked, and missing-URL counts.
+- Removed the minimum RSS teaser-length requirement. Google News RSS descriptions are often just a short headline/publisher fragment, not article text.
+- Added Google News URL resolution using the current page-signature plus batchexecute method; then fetches the resolved publisher page and extracts articleBody from JSON-LD or text from article/main HTML. Source text shorter than 700 characters is rejected.
+- Added ARTICLE_CONTENT_READY and ARTICLE_FETCH_REJECT logs so the run shows the original publisher URL, extracted-text length, or specific fetch/extraction failure.
 - Reworked the Hindi writing prompt to reject promotional teasers and thin source material, and to avoid generic filler and unsupported claims.
 - Corrected the Telegram numeric chat-ID regex and actual newline characters in messages.
 - Added explicit `startAutoRun()` and `stopAutoRun()` controls. Scheduling is off by default; the 80-minute trigger is only created when `AUTO_RUN_ENABLED=true`.
