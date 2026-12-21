@@ -39,7 +39,7 @@ Optional Telegram:
 5. Run `testWPToken()` (read-only: checks the site's posts endpoint; it does not create a post). If it reports `invalid_token`, use the Agyan360 Render OAuth start page to create a new token; do not use a ChatGPT connector token, Client ID, Client Secret or authorization code.
 6. Run `testTelegramToken()` (read-only `getMe`; no message is sent).
 7. Set `TELEGRAM_CHANNEL_ID` and add the bot to that channel as an administrator with Post Messages permission; then run `testTelegramBroadcast()` (read-only `getChat` and `getChatMember`; no message is sent).
-8. Run `seedAIGalleryBatch()` repeatedly. Each run generates/uploads up to 2 of the 25 labeled images; the Script Property `AI_GALLERY_SEED_INDEX` tracks progress. Image-provider quota/key must be available. Verify the WordPress Media Library contains 25 items with `AGYAN360_AI_GALLERY` in their description.
+8. Run `seedAIGalleryAll()` once. It automatically generates/uploads 2 images per batch, with a 2-minute pause, and schedules the next batch until all 25 are saved. If a provider error interrupts, fix the key/quota and run `continueAIGallerySeed()` to resume at the saved index. Verify the WordPress Media Library contains 25 items with `AGYAN360_AI_GALLERY` in their description.
 9. Run `runNewsPipeline()` once manually. **This creates a public WordPress post and attempts a Telegram channel broadcast.**
 10. Verify article importance/angle, featured image relevance, WordPress post, Newsroom Log and channel message. Only after these live checks pass, run `startAutoRun()` to enable recurring public publication.
 
