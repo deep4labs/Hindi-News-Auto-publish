@@ -241,6 +241,84 @@ function isEligibleStory(item) {
   return sourceEligibilityReason(item) === '';
 }
 
+function googleNewsArticleId(url) {
+  const match = String(url || '').match(/^https?:\/\/news\.google\.com\/(?:rss\/)?articles\/([\w-]+)/i);
+  return match ? match[1] : '';
+}
+
+function resolveGoogleNewsArticleUrl(url) {
+  const id = googleNewsArticleId(url);
+  if (!id) return url;
+
+  const googlePageUrl = 'https://news.google.com/rss/articles/' + id;
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-US,en;q=0.9'
+  };
+  const pageResponse = UrlFetchApp.fetch(googlePageUrl, {
+    method: 'get',
+    followRedirects: true,
+    headers: headers,
+    muteHttpExceptions: true,
+    timeoutSeconds: 25
+  });
+  if (pageResponse.getResponseCode() < 200 || pageResponse.getResponseCode() > 299) {
+    throw Error('Google News resolver page HTTP ' + pageResponse.getResponseCode());
+  }
+
+  const pageHtml = pageResponse.getContentText();
+  const signature = pageHtml.match(/data-n-a-sg=["']([^"']+)["']/i);
+  const timestamp = pageHtml.match(/data-n-a-ts=["']([^"']+)["']/i);
+  if (!signature || !timestamp) {
+    throw Error('Google News resolver signature missing (Google may have rate-limited or changed its page).');
+  }
+
+  const inner = JSON.stringify([
+    'garturlreq',
+    [['X', 'X', ['X', 'X'], null, null, 1, 1, 'US:en', null, 1, null, null, null, null, null, 0, 1],
+      'X', 'X', 1, [1, 1, 1], 1, 1, null, 0, 0, null, 0],
+    id,
+    Number(timestamp[1]),
+    signature[1]
+  ]);
+  const outer = JSON.stringify([[['Fbv4je', inner, null, 'generic']]]);
+  const batchResponse = UrlFetchApp.fetch(
+    'https://news.google.com/_/DotsSplashUi/data/batchexecute',
+    {
+      method: 'post',
+      contentType: 'application/x-www-form-urlencoded;charset=UTF-8',
+      headers: Object.assign({}, headers, {
+        Referer: googlePageUrl,
+        Origin: 'https://news.google.com'
+      }),
+      payload: 'f.req=' + encodeURIComponent(outer),
+      muteHttpExceptions: true,
+      timeoutSeconds: 25
+    }
+  );
+  if (batchResponse.getResponseCode() < 200 || batchResponse.getResponseCode() > 299) {
+    throw Error('Google News URL resolution HTTP ' + batchResponse.getResponseCode());
+  }
+
+  const lines = batchResponse.getContentText().split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].indexOf('[[') !== 0) continue;
+    let rows;
+    try { rows = JSON.parse(lines[i]); } catch (_) { continue; }
+    for (let j = 0; j < rows.length; j++) {
+      if (rows[j][1] !== 'Fbv4je' || typeof rows[j][2] !== 'string') continue;
+      try {
+        const result = JSON.parse(rows[j][2]);
+        const resolvedUrl = result && result[1];
+        if (typeof resolvedUrl === 'string' && /^https?:\/\//i.test(resolvedUrl)) {
+          return resolvedUrl;
+        }
+      } catch (_) {}
+    }
+  }
+  throw Error('Google News did not return the original publisher URL.');
+}
+
 function makeArticle(x, groqKey) {
   const prompt = [
     'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम editor हैं। उपलब्ध RSS सामग्री के आधार पर मौलिक, तथ्यपरक हिंदी रिपोर्ट या उपयोगी explainer लिखें।',
