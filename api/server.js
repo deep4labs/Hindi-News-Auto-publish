@@ -352,4 +352,10 @@ const app = http.createServer(async function (req, res) {
     return reply(res, Number(err.status) || 500, { error: err.message || "Unexpected server error.", code: err.code || "REQUEST_FAILED" });
   }
 });
-app.listen(PORT, "0.0.0.0", function () { console.log("Agyan360 API listening on " + PORT); });
+if (require.main === module) {
+  app.listen(PORT, "0.0.0.0", function () {
+    console.log("Agyan360 API listening on " + PORT);
+  });
+}
+
+module.exports = { app };
