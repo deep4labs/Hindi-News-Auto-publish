@@ -43,7 +43,7 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 
 ### Apps Script newsroom
 - Added parallel RSS retrieval with isolated feed parsing and one retry for transient HTTP 429/5xx responses.
-- Added bounded request timeouts: RSS 12s, publisher pages 20s, AI providers 45s, WordPress media/post 30s, Telegram 20s, and WordPress token check 20s. Google News resolver requests retain their own timeout.
+- Added bounded request timeouts: RSS 12s, Google News resolver page/batch 18s each, publisher page 15s, each AI provider 25s, Render image API 150s, WordPress media/post 20s, Telegram 15s and WordPress token check 15s.
 - The candidate loop stops before starting another candidate after its four-minute processing budget.
 - After WordPress confirms a Draft, Sheet/deduplication/Telegram errors are isolated; they cannot make the loop continue to another candidate and create a second Draft in the same run.
 - If WordPress returns success without a post ID, the run stops with `WP_POST_RESULT_UNCERTAIN` instead of trying another candidate.
