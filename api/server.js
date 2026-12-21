@@ -217,6 +217,85 @@ async function generateImage(body) {
   }
   throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
 }
+
+function oauthPage(res, code, html) {
+  res.writeHead(code, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store, no-cache, must-revalidate, private",
+    "Pragma": "no-cache",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff"
+  });
+  res.end("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Agyan360 WordPress connection</title></head><body style=\"font:16px system-ui;max-width:720px;margin:40px auto;padding:0 18px\">" + html + "</body></html>");
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, function (ch) {
+    return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch];
+  });
+}
+function signOAuthState(payload) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto.createHmac("sha256", process.env.WP_OAUTH_STATE_SECRET).update(encoded).digest("hex");
+  return encoded + "." + signature;
+}
+function verifyOAuthState(state) {
+  if (!process.env.WP_OAUTH_STATE_SECRET || typeof state !== "string") return false;
+  const parts = state.split(".");
+  if (parts.length !== 2) return false;
+  const expected = crypto.createHmac("sha256", process.env.WP_OAUTH_STATE_SECRET).update(parts[0]).digest();
+  let supplied;
+  try { supplied = Buffer.from(parts[1], "hex"); } catch (_) { return false; }
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return false;
+  let payload;
+  try { payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8")); } catch (_) { return false; }
+  return Boolean(payload && Number.isFinite(payload.iat) && Date.now() - payload.iat >= 0 && Date.now() - payload.iat <= 10 * 60 * 1000);
+}
+function startWordPressOAuth(res) {
+  const required = ["WP_CLIENT_ID", "WP_CLIENT_SECRET", "WP_REDIRECT_URI", "WP_OAUTH_STATE_SECRET", "WP_SITE_SLUG"];
+  const missing = required.filter(function (key) { return !process.env[key]; });
+  if (missing.length) return oauthPage(res, 503, "<h2>WordPress connection is not configured</h2><p>Missing Render environment settings: " + escapeHtml(missing.join(", ")) + ".</p>");
+  const state = signOAuthState({ iat: Date.now(), nonce: crypto.randomBytes(18).toString("hex") });
+  const auth = new URL("https://public-api.wordpress.com/oauth2/authorize");
+  auth.searchParams.set("client_id", process.env.WP_CLIENT_ID);
+  auth.searchParams.set("redirect_uri", process.env.WP_REDIRECT_URI);
+  auth.searchParams.set("response_type", "code");
+  auth.searchParams.set("scope", "posts media");
+  auth.searchParams.set("blog", process.env.WP_SITE_SLUG);
+  auth.searchParams.set("state", state);
+  res.writeHead(302, { Location: auth.toString(), "Cache-Control": "no-store" });
+  res.end();
+}
+async function finishWordPressOAuth(url, res) {
+  if (url.searchParams.get("error")) {
+    return oauthPage(res, 400, "<h2>WordPress authorization was not completed</h2><p>" + escapeHtml(url.searchParams.get("error_description") || url.searchParams.get("error")) + "</p>");
+  }
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (!code || !verifyOAuthState(state)) throw new Error("Missing authorization code or invalid/expired OAuth state.");
+  const form = new URLSearchParams({
+    client_id: process.env.WP_CLIENT_ID || "",
+    client_secret: process.env.WP_CLIENT_SECRET || "",
+    code: code,
+    grant_type: "authorization_code",
+    redirect_uri: process.env.WP_REDIRECT_URI || ""
+  });
+  const response = await fetch("https://public-api.wordpress.com/oauth2/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form,
+    signal: AbortSignal.timeout(30000)
+  });
+  const data = await response.json().catch(function () { return {}; });
+  if (!response.ok || !data.access_token) {
+    const reason = data.error_description || data.error || ("WordPress token endpoint returned HTTP " + response.status);
+    throw new Error(String(reason).slice(0, 300));
+  }
+  const token = escapeHtml(data.access_token);
+  return oauthPage(res, 200,
+    "<h2>WordPress authorization successful</h2><p>Copy this access token directly into Apps Script → Project Settings → Script Properties as <code>WP_ACCESS_TOKEN</code>. Do not share it with anyone.</p><textarea id=\"token\" readonly style=\"box-sizing:border-box;width:100%;min-height:110px\">" + token + "</textarea><p><button onclick=\"document.getElementById('token').select();document.execCommand('copy');this.textContent='Copied'\">Copy token</button></p><p>You may close this page after saving the token privately.</p>"
+  );
+}
+
 const app = http.createServer(async function (req, res) {
   cors(req, res);
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
