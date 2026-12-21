@@ -32,6 +32,8 @@ jobs:
             if (!normalized.has('1725136') || !normalized.has('75.52')) {
               throw new Error('Hindi digit / decimal normalization failed.');
             }
+            const indianGrouping = numericTokens_('17,25,136');
+            if (!indianGrouping.has('1725136')) throw new Error('Indian comma grouping failed.');
             const item = {
               title: '1,725,136 admissions',
               publisherArticleTitle: '75.52 percent share',
