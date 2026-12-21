@@ -304,7 +304,8 @@ jobs:
           `, {});
           assert.ok(source.includes('Object.keys(props).forEach'));
           assert.ok(!source.includes('getProperties().forEach'));
-          assert.ok(source.includes('/^-?\\d+$/'));
+          assert.ok(source.includes('/^-100\\d+$/'));
+          assert.ok(source.includes('/^@[A-Za-z0-9_]{5,}$/'));
           assert.ok(source.includes('function stopAutoRun()'));
           assert.ok(source.includes('const runSeen = new Set()'));
           assert.ok(source.includes('function sortCandidates_(items)'));
