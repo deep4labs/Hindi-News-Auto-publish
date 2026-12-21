@@ -1,91 +1,36 @@
-# Apps Script integration — generated news image
+# Apps Script ↔ Render API image integration
 
-The Apps Script source is not part of this GitHub repository. This document describes the exact merge needed; it is not an automatic edit of the live Apps Script project.
+The current Apps Script implementation is stored at:
 
-## A. Set Script Properties
+`apps-script/Agyan360_Newsroom_Autopilot.gs`
 
-In Google Apps Script, open Project Settings > Script Properties and add:
+The image integration is already implemented in that file. Do not add a second OAuth flow or copy the old helper snippets from earlier versions of this document.
 
-- AGYAN360_API_URL = the Render API service URL, without a trailing slash
-- AGYAN360_AUTOMATION_TOKEN = the same secret stored in the API Render service
+## Required private settings
 
-Do not paste either secret into chat or commit them to GitHub.
+In Apps Script → Project Settings → Script Properties:
 
-Keep the existing GROQ_API_KEY, WordPress OAuth settings, NEWS_LOG_SHEET_ID, and Telegram settings.
+- `AGYAN360_API_URL` = `https://agyan360-factcheck-api.onrender.com`
+- `AGYAN360_AUTOMATION_TOKEN` = exactly the same private secret configured on the Render API service.
+- `WP_ACCESS_TOKEN` = WordPress.com token with both `posts` and `media` permissions.
+- `WP_SITE` = `agyan360.wordpress.com`
 
-## B. Add image_prompt to the Groq article JSON
+Keep AI provider keys and Sheet/Telegram settings in Script Properties too. Never put credentials in this repository.
 
-The article-generation response must include a string named image_prompt. It should describe a neutral, original, 16:9 editorial illustration related only to the verified facts in the article. No readable text, logos, watermarks, fabricated real-person likenesses, or invented documentary scene.
+## Current request flow
 
-Do not ask Groq to invent extra event details for the picture. The prompt must be based only on the approved article.
+1. Apps Script creates a topic-accurate editorial illustration prompt from the publisher article evidence.
+2. It calls `POST /api/generate-image` with `X-AGYAN360-TOKEN`.
+3. Render tries Gemini image generation, then OpenAI if the relevant fallback key is configured.
+4. Apps Script uploads the returned image to WordPress.com `/media/new` using `WP_ACCESS_TOKEN`.
+5. The returned media ID is attached to the WordPress post as `featured_image`.
 
-## C. Add this helper function
+Image generation is optional in the current Apps Script configuration (`imageRequired:false`). If image generation or media upload fails, the error is logged and the article may still be saved as a WordPress Draft without a featured image.
 
-function generateAndUploadFeaturedImage_(article, oauthService) {
-  const props = PropertiesService.getScriptProperties();
-  const apiUrl = props.getProperty("AGYAN360_API_URL");
-  const token = props.getProperty("AGYAN360_AUTOMATION_TOKEN");
-  if (!apiUrl || !token) throw new Error("Agyan360 image API settings are missing.");
+## Verify without creating a public post
 
-  const prompt = String(article.image_prompt || "").trim();
-  if (prompt.length < 20) throw new Error("Article image_prompt is missing.");
+- Open `https://agyan360-factcheck-api.onrender.com/healthz` and inspect the non-secret `configured` and `capabilities` flags.
+- Run Apps Script `testWPToken()`. It is read-only and tests the site's posts endpoint.
+- A manual `runNewsPipeline()` creates WordPress Drafts only. Review the WordPress Drafts and Newsroom Log.
 
-  const imageResponse = UrlFetchApp.fetch(apiUrl + "/api/generate-image", {
-    method: "post",
-    contentType: "application/json",
-    headers: { "X-AGYAN360-TOKEN": token },
-    payload: JSON.stringify({ prompt: prompt }),
-    muteHttpExceptions: true
-  });
-  if (imageResponse.getResponseCode() !== 200) {
-    throw new Error("Image generation failed: " + imageResponse.getContentText());
-  }
-
-  const generated = JSON.parse(imageResponse.getContentText());
-  const mimeType = generated.mimeType || "image/png";
-  const extension = mimeType === "image/jpeg" ? "jpg" : "png";
-  const blob = Utilities.newBlob(
-    Utilities.base64Decode(generated.imageBase64),
-    mimeType,
-    "agyan360-news-" + Date.now() + "." + extension
-  );
-
-  const mediaUrl = "https://public-api.wordpress.com/rest/v1.1/sites/agyan360.wordpress.com/media/new";
-  const mediaResponse = UrlFetchApp.fetch(mediaUrl, {
-    method: "post",
-    headers: { Authorization: "Bearer " + oauthService.getAccessToken() },
-    payload: { "media[]": blob },
-    muteHttpExceptions: true
-  });
-  if (mediaResponse.getResponseCode() < 200 || mediaResponse.getResponseCode() >= 300) {
-    throw new Error("WordPress image upload failed: " + mediaResponse.getContentText());
-  }
-
-  const mediaJson = JSON.parse(mediaResponse.getContentText());
-  const media = (mediaJson.media && mediaJson.media[0]) || mediaJson;
-  const mediaId = Number(media.ID || media.id);
-  if (!mediaId) throw new Error("WordPress did not return a media ID.");
-  return mediaId;
-}
-
-## D. Attach the image to the post
-
-Inside the existing publishToWordPress_ function, after obtaining the existing WordPress OAuth service and before posting, call:
-
-const featuredImageId = generateAndUploadFeaturedImage_(article, service);
-
-Add this field to the existing post payload:
-
-featured_image: featuredImageId
-
-Use the same OAuth service instance already created by the current script. Do not create a second OAuth flow.
-
-## E. Add a safe fallback
-
-Do not publish if image generation or upload fails. Log the error and leave the item unprocessed for a later retry. Never publish an image-less story if the editorial settings require an image.
-
-## F. Do not run the old draft test
-
-The current Apps Script configuration previously showed WP_STATUS set to publish. A function named testWordPressDraft could therefore create a public post. Do not run it as a test.
-
-The helper cannot be merged safely until the exact current Apps Script source is available for inspection. The source code is not stored in this GitHub repository.
+Do not use any legacy test helper that changes post status to `publish`. The current code's production post status is fixed to `draft`.
