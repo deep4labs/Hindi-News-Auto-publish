@@ -74,6 +74,19 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 - The AI receives extracted publisher article text. A further editorial prompt update prioritizes accurate action verbs, faithful quote meaning, chronology, legal/official-status caveats, disputes, and material outcomes; it targets 350–550 Hindi words when the source supports that length. This is a prompt safeguard, not automated fact-by-fact verification.
 - A YouTube RSS HTTP 503 is an upstream feed failure, not an Apps Script syntax error.
 
+### Homepage and deployment audit — 21 December 2026
+
+- Rebuilt the Render static homepage into a magazine-style Hindi newsroom: responsive masthead/navigation, a lead story plus supporting stories, topic filters, editorial sidebar, reduced-motion support, accessible labels, and progressive loading.
+- The lead story defaults to the newest published post. A recent post can be promoted using a WordPress sticky setting or one of the tags `editor-pick`, `editors-pick`, `editor-choice`, or `featured-story`.
+- The update strip is labelled "ब्रेकिंग" only when a post has `breaking-news`, `breaking`, or `urgent-news`; otherwise it shows "ताज़ा अपडेट".
+- Removed the fake Most Read placeholder. Real Most Read ranking requires analytics data and is not claimed by this site.
+- Hero and card image treatments are 16:9. Broken or missing images have an on-brand fallback. The OpenAI image fallback requests 1536 × 864 JPEG output; a provider key and working quota are still required.
+- Homepage fetches additional WordPress posts with offset pagination rather than only revealing posts from a single initial batch.
+- Added per-run RSS deduplication across feeds and a read-only Apps Script `testTelegramToken()` check using Telegram `getMe`.
+- CI checks the revised homepage structure, image-ratio rules, pagination code, API route smoke tests, and Telegram token diagnostic behavior.
+- At the first production audit on 21 December 2026, Render's latest live static/API deployment was still commit `43877d3666b1c19ef46c81affcf7ba43e806bde4`, while GitHub main had moved 53 commits ahead. Auto-deploy was enabled but the live services had not caught up at that check. Re-check Render deploy history after the latest commits before treating the redesign as live.
+- Render environment-name inspection found `GOOGLE_FACT_CHECK_API_KEY` and `OPENAI_API_KEY` absent at audit time. The Gemini key was present, but the user's run log showed image model quota was zero on the Free Tier. Therefore published fact-check search and reliable featured-image creation are not production-ready until these provider dependencies are configured and tested.
+
 ## Not yet verified live
 
 - The modified Apps Script has not yet been imported into the user's Google Apps Script project.
