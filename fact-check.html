@@ -128,15 +128,20 @@ async function loadHealth() {
     if (!response.ok) throw new Error("API status " + response.status);
     const data = await response.json();
     if (!data.ok) throw new Error("API health check failed");
-    const missingFactCheck = [];
-    if (!data.configured.googleFactCheck) missingFactCheck.push("Google Fact Check API key");
-    if (!data.configured.gemini) missingFactCheck.push("Gemini API key");
-    if (missingFactCheck.length) {
-      setStatus("Backend online है, लेकिन Fact Check के लिए ये keys बाकी हैं: " + missingFactCheck.join(", ") + "। इन्हें Render Environment में जोड़ें।", "bad");
-    } else if (!data.configured.imageAutomationToken) {
-      setStatus("Text और media Fact Check की API configuration मौजूद है। Automatic news images के लिए Apps Script automation token और integration अभी बाकी है।", "good");
+    const notes = [];
+    if (!data.configured.googleFactCheck) {
+      notes.push("Text/URL fact-check खोज के लिए Google Fact Check API key नहीं मिली।");
+    }
+    if (!data.configured.gemini) {
+      notes.push("Image/Video से दावे निकालने के लिए Gemini API key नहीं मिली; Text/URL lookup इससे अलग है।");
+    }
+    if (!data.configured.imageAutomationToken) {
+      notes.push("Newsroom से automatic featured-image generation के लिए automation token नहीं मिला।");
+    }
+    if (notes.length) {
+      setStatus("Backend online है। " + notes.join(" "), "bad");
     } else {
-      setStatus("Fact Check backend online है और आवश्यक API configuration मौजूद है।", "good");
+      setStatus("Text, URL, Image और Video Fact Check की API configuration मौजूद है।", "good");
     }
   } catch (error) {
     setStatus("Fact Check backend से संपर्क नहीं हो पा रहा। Render deployment और API service जाँचें। विवरण: " + error.message, "bad");
