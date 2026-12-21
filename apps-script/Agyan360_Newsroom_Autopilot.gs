@@ -3,7 +3,15 @@
 // Save this file in your actual Apps Script project, run setup(), authorize, then manually run runNewsPipeline() to test. GitHub commit alone doesn't deploy/activate.
 const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'draft',imageRequired:false,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','Entertainment','Film & TV Reviews','Gaming','Game Reviews','Product Reviews','Consumer Tech Reviews','How-To Guides','Science & Explainers'],feeds:[['AI_NEWS','https://news.google.com/rss/search?q=(AI+tools+OR+ChatGPT+OR+Claude+OR+Gemini+OR+AI+agents+OR+AI+automation+OR+AI+jobs+OR+AI+skills+OR+prompt+engineering+OR+generative+AI+OR+AI+research+OR+AI+models+OR+AI+startups+OR+AI+business)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_HOWTO','https://news.google.com/rss/search?q=(AI+how+to+OR+AI+tutorial+OR+AI+guide+OR+AI+workflow+OR+AI+productivity+tips)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_TOOLS','https://news.google.com/rss/search?q=(new+AI+tool+OR+AI+tool+review+OR+AI+app+OR+AI+software+release)&hl=en-IN&gl=IN&ceid=IN:en'],['TECH_NEWS','https://news.google.com/rss/search?q=(technology+news+OR+science+technology+OR+consumer+technology)&hl=en-IN&gl=IN&ceid=IN:en'],['ENTERTAINMENT','https://news.google.com/rss/search?q=(film+review+OR+TV+series+review+OR+entertainment+news)&hl=en-IN&gl=IN&ceid=IN:en'],['GAMING','https://news.google.com/rss/search?q=(video+game+review+OR+gaming+news+OR+game+release)&hl=en-IN&gl=IN&ceid=IN:en'],['PRODUCT_REVIEWS','https://news.google.com/rss/search?q=(product+review+OR+smartphone+review+OR+gadget+review+OR+consumer+electronics+review)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_CREATORS','https://www.youtube.com/feeds/videos.xml?channel_id=UClXAalunTPaX1YV185DWUeg'],['AI_BACKUP_OPENAI','https://openai.com/news/rss.xml'],['AI_BACKUP_GOOGLE','https://blog.google/technology/ai/rss/'],['AI_BACKUP_HF','https://huggingface.co/blog/feed.xml']]}
 const H=['Time','Status','Feed','RSS Title','Source URL','Article','Category','WP ID','WP URL','Image ID','Notes'];
-function setup(){let p=PropertiesService.getScriptProperties();if(!p.getProperty('WP_SITE'))p.setProperty('WP_SITE',C.site);if(!p.getProperty('AGYAN360_API_URL'))p.setProperty('AGYAN360_API_URL',C.imageApi);let s=logSheet();if(!s.getLastRow())s.appendRow(H);nextRun();Logger.log('Setup created trigger. Verify keys, then manually run runNewsPipeline() for test.');}
+function setup() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('WP_SITE')) p.setProperty('WP_SITE', C.site);
+  if (!p.getProperty('AGYAN360_API_URL')) p.setProperty('AGYAN360_API_URL', C.imageApi);
+  if (!p.getProperty('AUTO_RUN_ENABLED')) p.setProperty('AUTO_RUN_ENABLED', 'false');
+  const sheet = logSheet();
+  if (!sheet.getLastRow()) sheet.appendRow(H);
+  Logger.log('Setup complete. Automation is paused by default. Run runNewsPipeline() manually; use startAutoRun() only when ready.');
+}
 function runNewsPipeline(){
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { nextRun(); return; }
@@ -21,7 +29,7 @@ function runNewsPipeline(){
           const urlKey = norm(item.link || item.id || '');
           const titleKey = norm(item.title || '');
           if (urlKey && !seen.has('url:' + urlKey) &&
-              !seen.has('title:' + titleKey) && !blocked(item.link)) {
+              !seen.has('title:' + titleKey) && !blocked(item.link) && isEligibleStory(item)) {
             all.push(Object.assign({}, item, { ft: feedConfig[0], key: urlKey }));
           }
         });
@@ -79,7 +87,27 @@ function runNewsPipeline(){
   }
 }
 
-function nextRun(){ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='runNewsPipeline').forEach(t=>ScriptApp.deleteTrigger(t));ScriptApp.newTrigger('runNewsPipeline').timeBased().after(C.mins*60000).create();}
+function startAutoRun() {
+  PropertiesService.getScriptProperties().setProperty('AUTO_RUN_ENABLED', 'true');
+  nextRun();
+  Logger.log('Automatic newsroom scheduling enabled.');
+}
+function stopAutoRun() {
+  PropertiesService.getScriptProperties().setProperty('AUTO_RUN_ENABLED', 'false');
+  ScriptApp.getProjectTriggers()
+    .filter(function(t) { return t.getHandlerFunction() === 'runNewsPipeline'; })
+    .forEach(function(t) { ScriptApp.deleteTrigger(t); });
+  Logger.log('Automatic newsroom scheduling stopped and its triggers removed.');
+}
+function nextRun() {
+  const enabled = PropertiesService.getScriptProperties().getProperty('AUTO_RUN_ENABLED') === 'true';
+  ScriptApp.getProjectTriggers()
+    .filter(function(t) { return t.getHandlerFunction() === 'runNewsPipeline'; })
+    .forEach(function(t) { ScriptApp.deleteTrigger(t); });
+  if (enabled) {
+    ScriptApp.newTrigger('runNewsPipeline').timeBased().after(C.mins * 60000).create();
+  }
+}
 function feedWithRetry(url) {
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -92,7 +120,7 @@ function feedWithRetry(url) {
   }
   throw lastError || new Error('RSS failed after retries: ' + url);
 }
-function feed(u){
+function feed(u) {
   const r = UrlFetchApp.fetch(u, {
     muteHttpExceptions: true,
     followRedirects: true,
@@ -106,10 +134,16 @@ function feed(u){
   const channel = root.getChild('channel');
   if (channel) {
     channel.getChildren('item').forEach(function(e) {
+      const source = e.getChild('source');
+      const sourceUrl = source && source.getAttribute('url') ? source.getAttribute('url').getValue() : '';
       items.push({
-        title: txt(e,'title'), link: txt(e,'link'), id: txt(e,'guid'),
-        summary: clean(txt(e,'description')), date: txt(e,'pubDate'),
-        author: txt(e,'source') || txt(e,'author')
+        title: txt(e, 'title'),
+        link: txt(e, 'link'),
+        id: txt(e, 'guid'),
+        summary: clean(txt(e, 'description')),
+        date: txt(e, 'pubDate'),
+        author: clean(source ? source.getText() : (txt(e, 'author') || txt(e, 'creator'))),
+        publisherUrl: sourceUrl || txt(e, 'link')
       });
     });
   } else {
@@ -118,46 +152,248 @@ function feed(u){
       const linkEl = e.getChildren('link', ns).find(function(q) {
         return q.getAttribute('href');
       });
+      const authorEl = e.getChild('author', ns);
+      const authorName = authorEl ? txt(authorEl, 'name', ns) : '';
+      const entryLink = linkEl ? linkEl.getAttribute('href').getValue() : '';
       items.push({
-        title: txt(e,'title',ns),
-        link: linkEl ? linkEl.getAttribute('href').getValue() : '',
-        id: txt(e,'id',ns),
-        summary: clean(txt(e,'summary',ns) || txt(e,'content',ns)),
-        date: txt(e,'published',ns) || txt(e,'updated',ns),
-        author: txt(e,'author',ns)
+        title: txt(e, 'title', ns),
+        link: entryLink,
+        id: txt(e, 'id', ns),
+        summary: clean(txt(e, 'summary', ns) || txt(e, 'content', ns)),
+        date: txt(e, 'published', ns) || txt(e, 'updated', ns),
+        author: clean(authorName || txt(e, 'author', ns)),
+        publisherUrl: entryLink
       });
     });
   }
   return items.filter(function(x) { return x.title && (x.link || x.id); });
 }
 
-function makeArticle(x,k){let p=['आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम editor हैं। RSS से मौलिक, तथ्यपरक हिंदी रिपोर्ट, explainers और reviews बनाएं। विषय: general news और verified current affairs, technology, AI, science, consumer products/gadgets, product reviews, entertainment, films/TV reviews, gaming/game reviews, how-to guides, education, business, careers और useful explainers। किसी product/movie/game को personally इस्तेमाल/देखने का झूठा दावा न करें; review को available specs, credible sources और disclosed review basis पर आधारित analysis बताएं। केवल ये categories चुनें: '+C.cats.join(', '),'RSS headline/summary/link ही input है; unseen article/video पढ़ने या देखने का दावा नहीं। Facts, quotes, stats, names, dates, statements या eyewitness details न गढ़ें। Source copy/translate नहीं; original Hindi report/explainer, source attribution और clickable link दें। Hard news neutral, non-sensational; confirmed facts, source/date, unknowns साफ बताएं। Thin RSS पर reject=true, लेख को fake detail से न भरें. HTML only h2,h3,p,ul,ol,li,strong,a; JSON keys reject,title,slug,category,content_html,meta_description,source_name,source_url,tags,image_prompt. image_prompt English 16:9 editorial illustration/product image concept; topic-accurate, no text/logo/watermark, fake documentary scene, real-person likeness, or graphic violence.','Feed: '+x.ft,'Title: '+x.title,'Summary: '+(x.summary||''),'Date: '+(x.date||''),'Publisher: '+(x.author||''),'URL: '+x.link].join('\\n\\n');let messages=[{role:'system',content:'Valid JSON only. Never invent facts.'},{role:'user',content:p}],props=PropertiesService.getScriptProperties(),providers=[{name:'Groq',url:C.groq,key:k,model:C.model,headers:{Authorization:'Bearer '+k},body:{model:C.model,temperature:.2,max_tokens:6500,messages}},{name:'Gemini 3.8 Flash',url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(props.getProperty('GEMINI_API_KEY')||''),key:props.getProperty('GEMINI_API_KEY'),body:{systemInstruction:{parts:[{text:'Valid JSON only. Never invent facts.'}]},contents:[{role:'user',parts:[{text:p}]}],generationConfig:{temperature:.2,maxOutputTokens:6500,responseMimeType:'application/json'}}},{name:'OpenRouter',url:'https://openrouter.ai/api/v1/chat/completions',key:props.getProperty('OPENROUTER_API_KEY'),model:props.getProperty('OPENROUTER_MODEL')||'openrouter/free',headers:{Authorization:'Bearer '+props.getProperty('OPENROUTER_API_KEY'), 'HTTP-Referer':'https://agyan360.onrender.com','X-Title':'Agyan360'},body:{model:props.getProperty('OPENROUTER_MODEL')||'google/gemini-2.5-flash-lite',temperature:.2,max_tokens:6500,messages}}],errors=[];for(let q of providers){if(!q.key)continue;try{let h=Object.assign({'Content-Type':'application/json'},q.headers||{}),url=q.url;if(!q.key)continue;let payload=q.body;if(q.name==='Gemini')url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(q.key);let r=UrlFetchApp.fetch(url,{method:'post',contentType:'application/json',headers:h,payload:JSON.stringify(payload),muteHttpExceptions:true}),code=r.getResponseCode(),raw=r.getContentText();if(code<200||code>299)throw Error(q.name+' HTTP '+code+': '+raw.slice(0,220));let d=JSON.parse(raw),t=q.name.indexOf('Gemini')===0?d.candidates?.[0]?.content?.parts?.map(z=>z.text||'').join(''):d.choices?.[0]?.message?.content;if(!t)throw Error(q.name+' empty response');t=t.replace(/^\s*```json\s*/i,'').replace(/\s*```\s*$/,'');return JSON.parse(t);}catch(e){errors.push(q.name+': '+String(e.message||e));Logger.log('AI_PROVIDER_FAILOVER '+q.name+' '+String(e));}}throw Error('All AI text providers failed. '+errors.join(' | '));}
-function check(a,x){['title','slug','category','content_html','meta_description','source_url','image_prompt'].forEach(k=>{if(!a[k]||typeof a[k]!=='string')throw Error('Missing '+k);});if(!C.cats.includes(a.category)||a.content_html.length<1200||a.source_url!==x.link||!/^https?:\/\//.test(a.source_url))throw Error('Article/category/source validation failed');}
+function isEligibleStory(item) {
+  const title = clean(item.title || '');
+  const summary = clean(item.summary || '');
+  const publisher = clean(item.author || '');
+  const publisherUrl = String(item.publisherUrl || item.link || '');
+  let host = '';
+  try {
+    host = new URL(publisherUrl).hostname.toLowerCase().replace(/^www\./, '');
+  } catch (_) {
+    return false;
+  }
+  const socialHosts = [
+    'facebook.com', 'youtube.com', 'youtu.be', 'instagram.com',
+    'tiktok.com', 'x.com', 'twitter.com', 'reddit.com', 'linkedin.com'
+  ];
+  const isSocialHost = socialHosts.some(function(domain) {
+    return host === domain || host.endsWith('.' + domain);
+  });
+  const socialPublisher = /(facebook|youtube|instagram|tiktok|reddit|linkedin|twitter)/i.test(publisher);
+  return title.length >= 18 &&
+    summary.length >= 260 &&
+    publisher.length >= 2 &&
+    publisherUrl.length > 10 &&
+    host !== 'news.google.com' &&
+    !isSocialHost &&
+    !socialPublisher;
+}
+
+function makeArticle(x, groqKey) {
+  const prompt = [
+    'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम editor हैं। उपलब्ध RSS सामग्री के आधार पर मौलिक, तथ्यपरक हिंदी रिपोर्ट या उपयोगी explainer लिखें।',
+    'विषय: technology, AI, science, consumer products, product reviews, entertainment, films/TV, gaming, how-to, education, business, careers और उपयोगी explainers।',
+    'केवल ये categories चुनें: ' + C.cats.join(', '),
+    'सबसे महत्वपूर्ण नियम: headline और RSS summary ही उपलब्ध evidence हैं। लिंक खोला/पढ़ा/देखा है ऐसा दावा न करें। RSS में मौजूद नहीं facts, dates, quotes, statistics, product prices, specifications, names, promises या eyewitness details न जोड़ें।',
+    'यदि सामग्री केवल headline, promotional teaser, social post, अधूरी सूचना या बहुत कम facts देती है तो reject=true करें। Generic filler, अनुमानित checklist, बेकार सामान्य सलाह या बिना evidence के “details unavailable” वाले लंबे पैराग्राफ न लिखें।',
+    'जो बातें स्रोत में साफ हैं उन्हें ही लिखें; जो स्पष्ट नहीं हैं उन्हें साफ तौर पर अज्ञात बताएं। Hard news neutral और non-sensational हो। Product/movie/game reviews को वास्तविक इस्तेमाल/देखने का झूठा दावा न बनाएं; केवल उपलब्ध विवरण के आधार पर analysis करें।',
+    'मौलिक हिंदी लेख लिखें, स्रोत की नकल/शाब्दिक अनुवाद नहीं। स्रोत का नाम और clickable source link अवश्य दें।',
+    'HTML में केवल h2,h3,p,ul,ol,li,strong,a tags प्रयोग करें। JSON keys: reject, rejection_reason, title, slug, category, content_html, meta_description, source_name, source_url, tags, image_prompt.',
+    'image_prompt English में 16:9 editorial illustration/product image concept हो; topic-accurate, no text/logo/watermark, no fake documentary scene, no real-person likeness, no graphic violence.',
+    'Feed: ' + x.ft,
+    'Headline: ' + x.title,
+    'RSS summary: ' + x.summary,
+    'Publication date: ' + (x.date || ''),
+    'Publisher: ' + (x.author || ''),
+    'Publisher URL: ' + (x.publisherUrl || ''),
+    'Article URL: ' + x.link
+  ].join('\n\n');
+
+  const props = PropertiesService.getScriptProperties();
+  const geminiKey = props.getProperty('GEMINI_API_KEY') || '';
+  const openRouterKey = props.getProperty('OPENROUTER_API_KEY') || '';
+  const openRouterModel = props.getProperty('OPENROUTER_MODEL') || 'openrouter/free';
+  const messages = [
+    { role: 'system', content: 'Return valid JSON only. Do not invent facts. Reject insufficient source material.' },
+    { role: 'user', content: prompt }
+  ];
+  const providers = [
+    {
+      name: 'Groq',
+      url: C.groq,
+      key: groqKey,
+      headers: { Authorization: 'Bearer ' + groqKey },
+      body: {
+        model: C.model,
+        temperature: 0.2,
+        max_tokens: 6500,
+        response_format: { type: 'json_object' },
+        messages: messages
+      }
+    },
+    {
+      name: 'Gemini',
+      url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
+      key: geminiKey,
+      headers: { 'x-goog-api-key': geminiKey },
+      body: {
+        systemInstruction: { parts: [{ text: 'Return valid JSON only. Do not invent facts. Reject insufficient source material.' }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 6500,
+          responseMimeType: 'application/json'
+        }
+      }
+    },
+    {
+      name: 'OpenRouter',
+      url: 'https://openrouter.ai/api/v1/chat/completions',
+      key: openRouterKey,
+      headers: {
+        Authorization: 'Bearer ' + openRouterKey,
+        'HTTP-Referer': 'https://agyan360.wordpress.com',
+        'X-Title': 'Agyan360 Newsroom'
+      },
+      body: {
+        model: openRouterModel,
+        temperature: 0.2,
+        max_tokens: 6500,
+        response_format: { type: 'json_object' },
+        messages: messages
+      }
+    }
+  ];
+
+  const errors = [];
+  for (let i = 0; i < providers.length; i++) {
+    const provider = providers[i];
+    if (!provider.key) continue;
+    try {
+      const response = UrlFetchApp.fetch(provider.url, {
+        method: 'post',
+        contentType: 'application/json',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, provider.headers || {}),
+        payload: JSON.stringify(provider.body),
+        muteHttpExceptions: true
+      });
+      const code = response.getResponseCode();
+      const raw = response.getContentText();
+      if (code < 200 || code > 299) {
+        throw Error(provider.name + ' HTTP ' + code + ': ' + raw.slice(0, 300));
+      }
+      const data = JSON.parse(raw);
+      let text = '';
+      if (provider.name === 'Gemini') {
+        text = (data.candidates && data.candidates[0] && data.candidates[0].content &&
+          data.candidates[0].content.parts || []).map(function(part) {
+            return part.text || '';
+          }).join('');
+      } else {
+        text = data.choices && data.choices[0] && data.choices[0].message ?
+          data.choices[0].message.content : '';
+      }
+      if (!text || typeof text !== 'string') throw Error(provider.name + ' returned an empty/non-text response.');
+      text = text.replace(/^\s*\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}\s*$/, '').trim();
+      return JSON.parse(text);
+    } catch (err) {
+      const message = provider.name + ': ' + String(err.message || err);
+      errors.push(message);
+      Logger.log('AI_PROVIDER_FAILOVER ' + message);
+    }
+  }
+  throw Error('All AI text providers failed. ' + errors.join(' | '));
+}
+
+function check(article, item) {
+  ['title', 'slug', 'category', 'content_html', 'meta_description', 'source_url', 'image_prompt']
+    .forEach(function(key) {
+      if (!article[key] || typeof article[key] !== 'string') throw Error('Missing ' + key);
+    });
+  if (!C.cats.includes(article.category)) throw Error('Invalid article category.');
+  if (article.source_url !== item.link || !/^https?:\/\//i.test(article.source_url)) {
+    throw Error('Article source URL does not match the RSS item.');
+  }
+  if (clean(item.summary || '').length < 260 || !item.author || !item.publisherUrl) {
+    throw Error('Source evidence is too thin or publisher attribution is missing.');
+  }
+  if (article.content_html.length < 1200 || (article.content_html.match(/<p\b/gi) || []).length < 3) {
+    throw Error('Article body is too short or lacks a useful paragraph structure.');
+  }
+  if (/<(script|style|iframe|img|form)\b/i.test(article.content_html) ||
+      /\son[a-z]+\s*=|javascript:/i.test(article.content_html)) {
+    throw Error('Unsafe or unsupported HTML found in generated article.');
+  }
+  if (!article.content_html.includes(item.link)) {
+    article.content_html += '<p><strong>स्रोत:</strong> <a href="' +
+      esc(item.link) + '" rel="nofollow noopener">' + esc(item.author) + '</a></p>';
+  }
+  if (article.meta_description.length > 180) {
+    article.meta_description = article.meta_description.slice(0, 177).trim() + '…';
+  }
+}
+
 function makeImage(a,w){let p=PropertiesService.getScriptProperties(),api=(p.getProperty('AGYAN360_API_URL')||C.imageApi).replace(/\/$/,''),t=req(p,'AGYAN360_AUTOMATION_TOKEN'),r=UrlFetchApp.fetch(api+'/api/generate-image',{method:'post',contentType:'application/json',headers:{'X-AGYAN360-TOKEN':t},payload:JSON.stringify({prompt:a.image_prompt}),muteHttpExceptions:true});if(r.getResponseCode()!=200)throw Error('Image API '+r.getResponseCode()+': '+r.getContentText().slice(0,300));let d=JSON.parse(r.getContentText()),mime=d.mimeType||'image/png';if(!d.imageBase64)throw Error('No image data');let b=Utilities.newBlob(Utilities.base64Decode(d.imageBase64),mime,'agyan360-'+Date.now()+'.png'),u=UrlFetchApp.fetch(C.wp+encodeURIComponent(PropertiesService.getScriptProperties().getProperty('WP_SITE')||C.site)+'/media/new',{method:'post',headers:{Authorization:'Bearer '+w},payload:{'media[]':b},muteHttpExceptions:true});if(u.getResponseCode()<200||u.getResponseCode()>299)throw Error('WP media '+u.getResponseCode()+': '+u.getContentText().slice(0,300));let m=JSON.parse(u.getContentText()),z=(m.media&&m.media[0])||m,id=Number(z.ID||z.id);if(!id)throw Error('Missing WP media ID');return id;}
 // Podcast generation has been removed from the newsroom workflow by design.
 
-function makePost(a,site,w,img){let r=UrlFetchApp.fetch(C.wp+encodeURIComponent(site)+'/posts/new',{method:'post',contentType:'application/json',headers:{Authorization:'Bearer '+w},payload:JSON.stringify({title:a.title,content:a.content_html,slug:a.slug,excerpt:a.meta_description,status:C.status,categories:a.category,tags:Array.isArray(a.tags)?a.tags.join(','):'',featured_image:img,format:'standard'}),muteHttpExceptions:true});if(r.getResponseCode()<200||r.getResponseCode()>299)throw Error('WP post '+r.getResponseCode()+': '+r.getContentText().slice(0,500));let d=JSON.parse(r.getContentText());if(d.error)throw Error(JSON.stringify(d.error));return d;}
-function telegram(p,a,x,post){
-  const token = p.getProperty('TELEGRAM_BOT_TOKEN');
-  const chatId = (p.getProperty('TELEGRAM_CHAT_ID') || '').trim();
+function makePost(article, site, token, imageId) {
+  const payload = {
+    title: article.title,
+    content: article.content_html,
+    slug: article.slug,
+    excerpt: article.meta_description,
+    status: C.status,
+    categories: article.category,
+    tags: Array.isArray(article.tags) ? article.tags.join(',') : '',
+    format: 'standard'
+  };
+  if (Number(imageId) > 0) payload.featured_image = Number(imageId);
+  const response = UrlFetchApp.fetch(C.wp + encodeURIComponent(site) + '/posts/new', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() < 200 || response.getResponseCode() > 299) {
+    throw Error('WP post ' + response.getResponseCode() + ': ' + response.getContentText().slice(0, 500));
+  }
+  const data = JSON.parse(response.getContentText());
+  if (data.error) throw Error(JSON.stringify(data.error));
+  return data;
+}
+
+function telegram(props, article, item, post) {
+  const token = props.getProperty('TELEGRAM_BOT_TOKEN');
+  const chatId = (props.getProperty('TELEGRAM_CHAT_ID') || '').trim();
   if (!token || !chatId) return;
   if (chatId.toLowerCase() === 'agyan360_bot' || chatId.toLowerCase() === '@agyan360_bot' ||
-      (!/^-?\\d+$/.test(chatId) && !/^@[A-Za-z0-9_]{5,}$/.test(chatId))) {
-    log('TELEGRAM_ERROR','','','','','','','','',
-        'TELEGRAM_CHAT_ID must be the numeric user/group ID or an @channel username, not the bot username.');
+      (!/^-?\d+$/.test(chatId) && !/^@[A-Za-z0-9_]{5,}$/.test(chatId))) {
+    log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
+      'TELEGRAM_CHAT_ID must be a numeric user/group ID or an @channel username, not the bot username.');
     return;
   }
-  const message = '📝 <b>Agyan360 Draft Created</b>\\n\\n<b>' + esc(a.title) +
-    '</b>\\nCategory: ' + esc(a.category) +
-    '\\nSource: ' + esc(x.title) +
-    '\\n' + esc(x.link) +
-    '\\n\\nDraft: ' + esc(post.URL || post.link || 'WordPress') +
-    '\\nFeatured image: ' + (post.featured_image ? 'attached' : 'see WordPress draft');
+  const message = '📝 <b>Agyan360 Draft Created</b>\n\n<b>' + esc(article.title) +
+    '</b>\nCategory: ' + esc(article.category) +
+    '\nSource: ' + esc(item.title) +
+    '\n' + esc(item.link) +
+    '\n\nDraft: ' + esc(post.URL || post.link || 'WordPress') +
+    '\nFeatured image: ' + (post.featured_image ? 'attached' : 'not attached');
   const response = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
     method: 'post',
     contentType: 'application/json',
     payload: JSON.stringify({
-      chat_id: chatId, text: message, parse_mode: 'HTML',
+      chat_id: chatId,
+      text: message,
+      parse_mode: 'HTML',
       disable_web_page_preview: true
     }),
     muteHttpExceptions: true
@@ -165,10 +401,12 @@ function telegram(p,a,x,post){
   let result = {};
   try { result = JSON.parse(response.getContentText()); } catch (_) {}
   if (response.getResponseCode() !== 200 || !result.ok) {
-    log('TELEGRAM_ERROR','','','','','','','','',
-        'Telegram HTTP ' + response.getResponseCode() + ': ' + String(result.description || 'sendMessage failed').slice(0,300));
+    log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
+      'Telegram HTTP ' + response.getResponseCode() + ': ' +
+      String(result.description || 'sendMessage failed').slice(0, 300));
   }
 }
+
 function logSheet(){let id=PropertiesService.getScriptProperties().getProperty('NEWS_LOG_SHEET_ID')||PropertiesService.getScriptProperties().getProperty('SHEET_ID'),ss=id?SpreadsheetApp.openById(id):SpreadsheetApp.getActiveSpreadsheet();if(!ss)throw Error('Set SHEET_ID or bind to Google Sheet');let s=ss.getSheetByName('Newsroom Log');if(!s)s=ss.insertSheet('Newsroom Log');if(!s.getLastRow())s.appendRow(H);return s;}
 function log(st,f,t,u,a,c,id,link,img,n){logSheet().appendRow([new Date(),st,f,t,u,a,c,id,link,img,n]);}
 function seenLinks(){
@@ -179,9 +417,11 @@ function seenLinks(){
       if (row[3]) seen.add('title:' + norm(row[3]));
     }
   });
-  const props = PropertiesService.getScriptProperties();
-  props.getProperties().forEach(function(value, key) {
-    if (key.indexOf('NEWS_SEEN_URL_') === 0) seen.add('url:' + value);
+  const props = PropertiesService.getScriptProperties().getProperties();
+  Object.keys(props).forEach(function(key) {
+    if (key.indexOf('NEWS_SEEN_URL_') === 0) {
+      seen.add('url:' + norm(props[key]));
+    }
   });
   return seen;
 }
@@ -189,18 +429,27 @@ function seenLinks(){
 function markSeen(k){
   if (k) PropertiesService.getScriptProperties().setProperty('NEWS_SEEN_URL_' + Utilities.base64EncodeWebSafe(k).slice(0,80), k);
 }
-function testWPToken(){
-  const token = req(PropertiesService.getScriptProperties(), 'WP_ACCESS_TOKEN').trim();
-  const response = UrlFetchApp.fetch('https://public-api.wordpress.com/rest/v1.1/me/', {
-    method: 'get',
-    headers: { Authorization: 'Bearer ' + token },
-    muteHttpExceptions: true
-  });
+function testWPToken() {
+  const props = PropertiesService.getScriptProperties();
+  const token = req(props, 'WP_ACCESS_TOKEN').trim();
+  const site = props.getProperty('WP_SITE') || C.site;
+  const response = UrlFetchApp.fetch(
+    C.wp + encodeURIComponent(site) + '/posts?number=1',
+    {
+      method: 'get',
+      headers: { Authorization: 'Bearer ' + token },
+      muteHttpExceptions: true
+    }
+  );
   const code = response.getResponseCode();
-  if (code !== 200) throw new Error('WordPress token check failed (HTTP ' + code + '): ' + response.getContentText().slice(0,300));
-  const profile = JSON.parse(response.getContentText());
-  Logger.log('WordPress authentication OK for ' + (profile.username || 'authenticated user'));
+  if (code !== 200) {
+    throw new Error('WordPress posts-scope token check failed (HTTP ' + code + '): ' +
+      response.getContentText().slice(0, 300));
+  }
+  Logger.log('WordPress posts-scope access OK for ' + site +
+    '. This check does not create or publish a post.');
 }
+
 function req(p,k){let v=p.getProperty(k);if(!v)throw Error('Missing Script Property '+k);return v;}
 function txt(e,n,ns){let c=ns?e.getChild(n,ns):e.getChild(n);return c?c.getText():'';}
 function clean(s){return String(s||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();}
