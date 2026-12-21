@@ -11,6 +11,9 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 ## Repairs committed to main
 
 - Fixed the duplicate-check bug: Script Properties are iterated with `Object.keys(getProperties())`.
+- Added direct publisher feeds for technology, AI, entertainment and gaming: The Verge, Ars Technica, TechCrunch, BBC, Engadget, Variety, The Hollywood Reporter, PC Gamer and IGN, alongside OpenAI, Google and Hugging Face.
+- Direct article URLs are sorted before Google News redirect links. Up to 10 candidate articles are attempted per run instead of 6.
+- A Google News resolver HTTP 429 sets a 30-minute cooldown for Google News links only; direct publisher feeds continue to be processed.
 - Added per-feed FEED_SCAN diagnostics: fetched, accepted, duplicate, rejected-for-source-quality, blocked, and missing-URL counts.
 - Removed the minimum RSS teaser-length requirement. Google News RSS descriptions are often just a short headline/publisher fragment, not article text.
 - Added Google News URL resolution using the current page-signature plus batchexecute method; then fetches the resolved publisher page and extracts articleBody from JSON-LD or text from article/main HTML. Source text shorter than 700 characters is rejected.
