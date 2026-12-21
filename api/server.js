@@ -215,14 +215,14 @@ async function generateImage(body) {
       const r = await fetch("https://api.openai.com/v1/images/generations", {
         method: "POST",
         headers: { "Authorization": "Bearer " + OPENAI_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", prompt: safePrompt, size: "1536x864", quality: "low", n: 1 }),
+        body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", prompt: safePrompt, size: "1536x864", quality: "low", output_format: "jpeg", output_compression: 85, n: 1 }),
         signal: AbortSignal.timeout(120000)
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error((data.error && data.error.message) || ("OpenAI image HTTP " + r.status));
       const encoded = data.data && data.data[0] && data.data[0].b64_json;
       if (!encoded) throw new Error("OpenAI image output missing.");
-      return { mimeType: "image/png", imageBase64: encoded, model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", provider: "OpenAI" };
+      return { mimeType: "image/jpeg", imageBase64: encoded, model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", provider: "OpenAI" };
     } catch (e) { failures.push("OpenAI: " + e.message); }
   }
   throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
