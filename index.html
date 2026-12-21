@@ -450,14 +450,28 @@ function renderUpdates(posts){
  $("#updatesLabel").textContent=breaking.length?"ब्रेकिंग":"ताज़ा अपडेट";
  $("#updatesTrack").innerHTML=list.length?list.map(post=>'<a class="update-link" href="'+esc(safeUrl(post.URL))+'" target="_blank" rel="noopener noreferrer">'+esc(toText(post.title))+'</a>').join(""):'<span class="update-link">अभी कोई खबर उपलब्ध नहीं है।</span>';
 }
-function attachImageFallbacks(root){
+function attachImageFallbacks(root,heroFallbacks=[]){
  root.querySelectorAll("img").forEach(img=>{
+  let fallbackIndex=0;
   img.addEventListener("error",()=>{
+   // The lead image is the most prominent part of the homepage: if its source
+   // fails, try the next published story image before showing a brand tile.
+   if(img.closest(".lead-media")){
+    while(fallbackIndex<heroFallbacks.length){
+     const candidate=heroFallbacks[fallbackIndex++];
+     const next=safeUrl(candidate.featured_image);
+     if(next!=="#"&&next!==img.src){
+      img.alt=esc(toText(candidate.title));
+      img.src=next;
+      return;
+     }
+    }
+   }
    const box=img.parentElement;
    if(!box)return;
    const label=box.dataset.fallbackLabel||"NEWS";
    box.innerHTML='<div class="media-fallback" role="img" aria-label="अGyan360 '+esc(label)+' visual"><strong>अGyan360</strong><span>'+esc(label.toUpperCase())+'</span></div>';
-  },{once:true});
+  });
  });
 }
 function renderFeature(posts){
@@ -481,7 +495,7 @@ function renderFeature(posts){
   (secondary.length?secondary.map(miniStory).join(""):'<p class="hint">अन्य खबरें जल्द उपलब्ध होंगी।</p>')+'</aside>';
  area.dataset.leadId=String(lead.ID||"");
  area.dataset.secondaryIds=secondary.map(post=>String(post.ID||"")).join(",");
- attachImageFallbacks(area);
+ attachImageFallbacks(area,pool.filter(post=>String(post.ID)!==String(lead.ID)&&hasFeaturedImage(post)));
 }
 function renderGrid(){
  const all=filteredPosts();
