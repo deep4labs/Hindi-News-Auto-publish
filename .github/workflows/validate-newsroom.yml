@@ -341,7 +341,11 @@ jobs:
           assert.ok(source.includes('function seedAIGalleryBatch()'));
           assert.ok(source.includes('function makeGalleryImage(article, token)'));
           assert.ok(source.includes('AI_GALLERY_ITEMS.length'));
-          assert.ok(source.includes('slice(-18)'));
+          assert.ok(source.includes('slice(-25)'));
+          assert.ok(source.includes("AI_RESEARCH_OPENAI: 'OpenAI'"));
+          assert.ok(source.includes("AI_DIRECT_TECHCRUNCH: 'TechCrunch'"));
+          assert.ok(source.includes('AI_LOW_VALUE_TERMS'));
+          assert.ok(source.includes('function editorialDiversityBonus_(item)'));
           assert.ok(source.includes('dailyPublishedTotal_() >= C.dailyTarget'));
           assert.ok(source.includes('dailyTarget:18'));
           assert.ok(source.includes('editorialPriority_(item) < 45'));
