@@ -123,7 +123,7 @@ jobs:
             process.exitCode = 1;
           });
           NODE
-      - name: Test Apps Script RSS batching and WordPress draft safety
+      - name: Test Apps Script RSS batching, public WordPress publishing and Telegram broadcast
         run: |
           node <<'NODE'
           const assert = require('node:assert/strict');
@@ -170,13 +170,13 @@ jobs:
               postedPayload = JSON.parse(options.payload);
               return {
                 getResponseCode() { return 201; },
-                getContentText() { return JSON.stringify({ ID: 77, status: 'draft', URL: 'https://agyan360.wordpress.com/?p=77' }); }
+                getContentText() { return JSON.stringify({ ID: 77, status: 'publish', URL: 'https://agyan360.wordpress.com/?p=77' }); }
               };
             }
           };
           const Utilities = { sleep() {} };
           const helpers = new Function('UrlFetchApp', 'XmlService', 'Utilities',
-            source + '\nreturn { fetchFeedsBatch, makePost, sortCandidates_ };'
+            source + '\nreturn { fetchFeedsBatch, makePost, sortCandidates_, buildTelegramBroadcastMessage_ };'
           )(UrlFetchApp, XmlService, Utilities);
 
           const feeds = [
@@ -202,7 +202,7 @@ jobs:
           ], 'candidate order must be publication-date-first, not direct-feed-first');
 
           const article = {
-            title: 'Test draft',
+            title: 'Test published post',
             content_html: '<p>Test content</p>',
             slug: 'test-draft',
             meta_description: 'Test description',
@@ -211,18 +211,18 @@ jobs:
           };
           const post = helpers.makePost(article, 'agyan360.wordpress.com', 'fake-token', '');
           assert.equal(post.ID, 77);
-          assert.equal(postedPayload.status, 'draft');
+          assert.equal(postedPayload.status, 'publish');
           assert.ok(!Object.prototype.hasOwnProperty.call(postedPayload, 'featured_image'));
 
           UrlFetchApp.fetch = () => ({
             getResponseCode() { return 201; },
-            getContentText() { return JSON.stringify({ status: 'draft' }); }
+            getContentText() { return JSON.stringify({ status: 'publish' }); }
           });
           assert.throws(
             () => helpers.makePost(article, 'agyan360.wordpress.com', 'fake-token', ''),
             error => error.code === 'WP_POST_RESULT_UNCERTAIN'
           );
-          console.log('RSS batch retry, draft-only payload, optional featured image and uncertain-post stop passed.');
+          console.log('RSS batch retry, public-publish payload, optional featured image and uncertain-post stop passed.');
           NODE
       - name: Validate Apps Script syntax and safety invariants
         run: |
@@ -342,7 +342,19 @@ jobs:
           assert.ok(source.includes("CENTRAL STORY"));
           assert.ok(source.includes("350–550 हिंदी शब्दों"));
           assert.ok(source.includes("temperature: 0.1"));
-          assert.ok(source.includes("status:'draft'"));
+          assert.ok(source.includes("status:'publish'"));
+          assert.ok(source.includes('function telegramBroadcast('));
+          assert.ok(source.includes('function testTelegramBroadcast()'));
+          assert.ok(source.includes('TELEGRAM_CHANNEL_ID'));
+          const broadcastMessage = helpers.buildTelegramBroadcastMessage_(
+            { title: 'AI <update>', meta_description: 'Summary & context.', category: 'AI News' },
+            { link: 'https://publisher.example/story' },
+            { URL: 'https://agyan360.wordpress.com/?p=77' }
+          );
+          assert.ok(broadcastMessage.includes('AI &lt;update&gt;'));
+          assert.ok(broadcastMessage.includes('https://agyan360.wordpress.com/?p=77'));
+          assert.ok(broadcastMessage.includes('https://publisher.example/story'));
+          assert.ok(broadcastMessage.includes('मूल स्रोत'));
           const tokenProbe = new Function('PropertiesService', 'UrlFetchApp', 'Logger',
             source + '\nreturn { testTelegramToken };'
           )(
