@@ -421,7 +421,7 @@ function resolveGoogleNewsArticleUrl(url) {
     followRedirects: true,
     headers: headers,
     muteHttpExceptions: true,
-    timeoutSeconds: 25
+    timeoutSeconds: 18
   });
   if (pageResponse.getResponseCode() === 429) {
     setGoogleNewsCooldown(30);
@@ -458,7 +458,7 @@ function resolveGoogleNewsArticleUrl(url) {
       }),
       payload: 'f.req=' + encodeURIComponent(outer),
       muteHttpExceptions: true,
-      timeoutSeconds: 25
+      timeoutSeconds: 18
     }
   );
   if (batchResponse.getResponseCode() === 429) {
@@ -613,7 +613,7 @@ function fetchPublisherArticle(item) {
         'Accept-Language': 'en-IN,en;q=0.9'
       },
       muteHttpExceptions: true,
-      timeoutSeconds: 20
+      timeoutSeconds: 15
     });
     if (response.getResponseCode() < 200 || response.getResponseCode() > 299) {
       throw Error('Publisher page HTTP ' + response.getResponseCode());
@@ -743,7 +743,7 @@ function makeArticle(x, groqKey) {
         headers: Object.assign({ 'Content-Type': 'application/json' }, provider.headers || {}),
         payload: JSON.stringify(provider.body),
         muteHttpExceptions: true,
-        timeoutSeconds: 45
+        timeoutSeconds: 25
       });
       const code = response.getResponseCode();
       const raw = response.getContentText();
@@ -877,7 +877,8 @@ function makeImage(article, token) {
     contentType: 'application/json',
     headers: { 'X-AGYAN360-TOKEN': automationToken },
     payload: JSON.stringify({ prompt: article.image_prompt }),
-    muteHttpExceptions: true
+    muteHttpExceptions: true,
+    timeoutSeconds: 150
   });
   if (response.getResponseCode() !== 200) {
     throw Error('Image API ' + response.getResponseCode() + ': ' +
@@ -899,7 +900,7 @@ function makeImage(article, token) {
       headers: { Authorization: 'Bearer ' + token },
       payload: { 'media[]': blob },
       muteHttpExceptions: true,
-      timeoutSeconds: 30
+      timeoutSeconds: 20
     }
   );
   if (mediaResponse.getResponseCode() < 200 || mediaResponse.getResponseCode() > 299) {
@@ -933,7 +934,7 @@ function makePost(article, site, token, imageId) {
     headers: { Authorization: 'Bearer ' + token },
     payload: JSON.stringify(payload),
     muteHttpExceptions: true,
-    timeoutSeconds: 30
+    timeoutSeconds: 20
   });
   if (response.getResponseCode() < 200 || response.getResponseCode() > 299) {
     throw Error('WP post ' + response.getResponseCode() + ': ' + response.getContentText().slice(0, 500));
@@ -978,7 +979,7 @@ function telegram(props, article, item, post) {
       disable_web_page_preview: true
     }),
     muteHttpExceptions: true,
-    timeoutSeconds: 20
+    timeoutSeconds: 15
   });
   let result = {};
   try { result = JSON.parse(response.getContentText()); } catch (_) {}
@@ -1021,7 +1022,7 @@ function testWPToken() {
       method: 'get',
       headers: { Authorization: 'Bearer ' + token },
       muteHttpExceptions: true,
-      timeoutSeconds: 20
+      timeoutSeconds: 15
     }
   );
   const code = response.getResponseCode();
