@@ -26,7 +26,7 @@ function runNewsPipeline(){
     C.feeds.forEach(function(feedConfig) {
       try {
         const items = feedWithRetry(feedConfig[1]).slice(0, 20);
-        const stats = { fetched: items.length, accepted: 0, duplicate: 0, blocked: 0, noUrl: 0, sourceRejected: 0 };
+        const stats = { fetched: items.length, accepted: 0, duplicate: 0, blocked: 0, noUrl: 0, rejectionReasons: {} };
         items.forEach(function(item) {
           const urlKey = norm(item.link || item.id || '');
           const titleKey = norm(item.title || '');
@@ -44,17 +44,20 @@ function runNewsPipeline(){
           }
           const rejection = sourceEligibilityReason(item);
           if (rejection) {
-            stats.sourceRejected++;
+            stats.rejectionReasons[rejection] = (stats.rejectionReasons[rejection] || 0) + 1;
             return;
           }
           all.push(Object.assign({}, item, { ft: feedConfig[0], key: urlKey }));
           stats.accepted++;
         });
+        const reasonSummary = Object.keys(stats.rejectionReasons).map(function(reason) {
+          return reason + ': ' + stats.rejectionReasons[reason];
+        }).join(' | ') || 'none';
         log('FEED_SCAN', feedConfig[0], '', '', '', '', '', '', '',
           'Fetched=' + stats.fetched +
           '; accepted=' + stats.accepted +
           '; duplicate=' + stats.duplicate +
-          '; source_rejected=' + stats.sourceRejected +
+          '; rejected_reasons=' + reasonSummary +
           '; blocked=' + stats.blocked +
           '; missing_url=' + stats.noUrl);
       } catch (err) {
