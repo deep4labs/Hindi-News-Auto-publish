@@ -257,7 +257,7 @@ jobs:
             { fetch: () => ({ getResponseCode: () => 404, getContentText: () => JSON.stringify({ ok: false, description: 'Not Found' }) }) },
             { log() {} }
           );
-          assert.throws(() => failedTokenProbe.testTelegramToken(), /HTTP 404.*raw BotFather token/);
+          assert.throws(() => failedTokenProbe.testTelegramToken(), /HTTP 404[\\s\\S]*raw BotFather token/);
           assert.ok(source.includes("function numericTokens_"));
           assert.ok(source.includes("function findUnsupportedNumericClaims_"));
           assert.ok(source.includes("FACT_CHECK_NUMERIC_MISMATCH"));
