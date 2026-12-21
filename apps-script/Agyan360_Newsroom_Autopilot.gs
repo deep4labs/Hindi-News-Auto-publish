@@ -527,6 +527,7 @@ function makeArticle(x, groqKey) {
     'केवल ये categories चुनें: ' + C.cats.join(', '),
     'SOURCE QUALITY: अगर publisher page अधूरा, paywall, login page, generic homepage, असंबंधित या पर्याप्त विवरण के बिना हो तो reject=true करें।',
     'FACTUAL ACCURACY: केवल source text में मौजूद facts लिखें। कोई date, quote, statistic, price, specification, name, motive, promise, eyewitness detail या context न गढ़ें। अनिश्चित बात को confirmed fact न बनाएं।',
+    'NUMERIC FACT CHECK: लेख में लिखी हर संख्या, तारीख, प्रतिशत, राशि, माप और गिनती publisher source text में स्पष्ट रूप से मौजूद होनी चाहिए। संख्या को बदलें, अनुमान से round करें या source में न दिए गए currency conversion/गणना न करें।'
     'ACTION-VERB ACCURACY: Source में जो action साफ लिखा है वही लिखें। “walked out to the anthem” का अर्थ राष्ट्रगान गाना नहीं है; “attended” का अर्थ “organised” नहीं; “helped open” का अर्थ “owned” नहीं। आस-पास के वाक्य से नया action या जिम्मेदारी न निकालें।',
     'QUOTES: Direct quote का अर्थ न बदलें। किसी के कथन को paraphrase कर सकते हैं, लेकिन उसे quotation marks में exact quote की तरह न दिखाएं। व्यंग्य/हास्य को तथ्यात्मक आरोप या कानूनी अपराध में न बदलें।',
     'CONTEXT AND COMPLETENESS: कहानी के सभी materially important चरण और उनका सही क्रम बनाए रखें। खासकर legal/official status, disputed claims, denials, investigations, corrections, relationships, marriage/divorce, final outcome और घटना के परिणाम न छोड़ें। यदि source बताता है कि कोई पद/खिताब केवल कागज़ पर था या आधिकारिक मान्यता संदिग्ध थी, तो यह caveat लेख में साफ रखें; केवल headline देखकर वास्तविक आधिकारिक पद न लिखें।',
@@ -604,6 +605,7 @@ function makeArticle(x, groqKey) {
   ];
 
   const errors = [];
+  let editorialReject = null;
   for (let i = 0; i < providers.length; i++) {
     const provider = providers[i];
     if (!provider.key) continue;
@@ -633,14 +635,71 @@ function makeArticle(x, groqKey) {
       }
       if (!text || typeof text !== 'string') throw Error(provider.name + ' returned an empty/non-text response.');
       text = text.replace(/^\s*\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}\s*$/, '').trim();
-      return JSON.parse(text);
+      const candidate = JSON.parse(text);
+      if (candidate && candidate.reject === true) {
+        editorialReject = candidate;
+        const rejectionMessage = provider.name + ' rejected source: ' +
+          String(candidate.rejection_reason || candidate.reason || 'insufficient publisher evidence');
+        errors.push(rejectionMessage);
+        Logger.log('AI_PROVIDER_REJECT ' + rejectionMessage);
+        continue;
+      }
+      // Validate the complete candidate before accepting this provider.
+      // A malformed or unsupported draft triggers the next provider instead of ending failover.
+      check(candidate, x);
+      return candidate;
     } catch (err) {
       const message = provider.name + ': ' + String(err.message || err);
       errors.push(message);
       Logger.log('AI_PROVIDER_FAILOVER ' + message);
     }
   }
-  throw Error('All AI text providers failed. ' + errors.join(' | '));
+  if (editorialReject) return editorialReject;
+  const numberFailures = errors.filter(function(message) {
+    return message.indexOf('FACT_CHECK_NUMERIC_MISMATCH:') !== -1;
+  });
+  if (numberFailures.length) {
+    log('FACT_CHECK_REJECT', x.ft, x.title, x.link, '', '', '', '', '',
+      numberFailures.join(' | ').slice(0, 1000));
+  }
+  throw Error('All AI text providers failed validation. ' + errors.join(' | '));
+}
+
+function asciiDigits_(value) {
+  const hindiDigits = '०१२३४५६७८९';
+  return String(value || '').replace(/[०-९]/g, function(digit) {
+    return String(hindiDigits.indexOf(digit));
+  });
+}
+
+function numericTokens_(value) {
+  const matches = asciiDigits_(value).match(/(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?/g) || [];
+  return new Set(matches.map(function(token) {
+    let normalized = token.replace(/,/g, '');
+    if (normalized.indexOf('.') !== -1) {
+      normalized = normalized.replace(/0+$/, '').replace(/\\.$/, '');
+    }
+    return normalized;
+  }));
+}
+
+function findUnsupportedNumericClaims_(article, item) {
+  const sourceText = [
+    item.title || '',
+    item.publisherArticleTitle || '',
+    item.publisherArticleDate || '',
+    item.publisherArticleText || ''
+  ].join(' ');
+  const articleText = [
+    article.title || '',
+    article.meta_description || '',
+    plainTextFromHtml(article.content_html || '')
+  ].join(' ');
+  const sourceNumbers = numericTokens_(sourceText);
+  const articleNumbers = numericTokens_(articleText);
+  return Array.from(articleNumbers).filter(function(number) {
+    return !sourceNumbers.has(number);
+  });
 }
 
 function check(article, item) {
@@ -658,6 +717,11 @@ function check(article, item) {
   }
   if (!item.publisherArticleText || item.publisherArticleText.length < 700) {
     throw Error('Publisher article text is missing or too short.');
+  }
+  const unsupportedNumbers = findUnsupportedNumericClaims_(article, item);
+  if (unsupportedNumbers.length) {
+    throw Error('FACT_CHECK_NUMERIC_MISMATCH: Generated number(s) not found in publisher source: ' +
+      unsupportedNumbers.join(', '));
   }
   if (article.content_html.length < 1200 || (article.content_html.match(/<p\b/gi) || []).length < 3) {
     throw Error('Article body is too short or lacks a useful paragraph structure.');
