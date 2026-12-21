@@ -8,9 +8,9 @@ Use only `Agyan360_Newsroom_Autopilot.gs` for the current workflow. `Agyan360_AI
 
 ## Pipeline
 
-RSS feeds → publisher article page → article text extraction → Hindi article via Groq/Gemini/OpenRouter → source-number consistency check → optional Render image generation → WordPress Draft → Google Sheets → Telegram.
+RSS feeds → publisher article page → article text extraction → Hindi article via Groq/Gemini/OpenRouter → source-number consistency check → optional Render image generation → WordPress public post → Google Sheets → Telegram channel broadcast.
 
-WordPress status is hardcoded to `draft`. The code does not auto-publish. The automation schedule is disabled by default.
+WordPress status is hardcoded to `publish`. Each accepted story becomes public as soon as WordPress confirms `status=publish`. The automatic 80-minute schedule is still disabled by default; `runNewsPipeline()` itself publishes a public post when run manually.
 
 ## Script Properties
 
@@ -28,7 +28,7 @@ At least one text provider key:
 
 Optional Telegram:
 - `TELEGRAM_BOT_TOKEN`
-- `TELEGRAM_CHAT_ID`: numeric user/group ID or an `@channel` username. It is not the bot username.
+- `TELEGRAM_CHANNEL_ID`: a public channel `@username` or private channel ID beginning `-100`. The bot must be an administrator with Post Messages permission. The bot username and private `TELEGRAM_CHAT_ID` are not channel destinations.
 
 ## One-time install / safe first run
 
@@ -37,17 +37,18 @@ Optional Telegram:
 3. Run `stopAutoRun()` once. This sets `AUTO_RUN_ENABLED=false` and removes old pipeline triggers.
 4. Run `setup()` once.
 5. Run `testWPToken()` (read-only: checks the site's posts endpoint; it does not create a post). If it reports `invalid_token`, use the Agyan360 Render OAuth start page to create a new token; do not use a ChatGPT connector token, Client ID, Client Secret or authorization code.
-6. If Telegram is configured, run `testTelegramToken()` (read-only `getMe` call; it verifies the raw BotFather token and sends no message). A 404 points to an invalid/revoked or incorrectly formatted BotFather token; the test does not use the chat ID. A chat-ID problem is checked when `sendMessage` runs. The token test removes a pasted `Bearer ` prefix and surrounding quotes, then checks the raw BotFather token format.
-7. Run `runNewsPipeline()` once manually.
-8. Check the `Newsroom Log` sheet and WordPress Drafts.
-9. Only after a successful manual run, run `startAutoRun()` to enable the recurring schedule.
+6. Run `testTelegramToken()` (read-only `getMe`; no message is sent).
+7. Set `TELEGRAM_CHANNEL_ID` and add the bot to that channel as an administrator with Post Messages permission; then run `testTelegramBroadcast()` (read-only `getChat` and `getChatMember`; no message is sent).
+8. Run `runNewsPipeline()` once manually. **This creates a public WordPress post and attempts a Telegram channel broadcast.**
+9. Verify the published post, image, Newsroom Log and channel message. Only after these live checks pass, run `startAutoRun()` to enable recurring public publication.
 
 ## Logs and safety
 
 - `FEED_SCAN`: per-feed item/duplicate/rejection counts.
 - `ARTICLE_CONTENT_READY` / `ARTICLE_FETCH_REJECT`: publisher article extraction result.
 - `FACT_CHECK_REJECT`: generated numbers not found in publisher evidence.
-- `DRAFT_CREATED`: WordPress returned a post ID and draft creation was recorded.
-- `IMAGE_ERROR`, `TELEGRAM_ERROR`, `TELEGRAM_SKIPPED`: optional media/notification state.
+- `PUBLISHED`: WordPress returned a post ID and explicitly confirmed `status=publish`.
+- `TELEGRAM_BROADCAST_SENT`, `TELEGRAM_BROADCAST_SKIPPED`, `TELEGRAM_BROADCAST_ERROR`: public channel delivery state.
+- `IMAGE_ERROR`: optional featured-image state.
 
-The numeric guard is conservative consistency checking, not independent fact verification. Manual editorial review remains necessary. Keep all tokens in Script Properties, never in source code or GitHub.
+The numeric guard is conservative consistency checking, not independent fact verification. The system does not independently verify every fact, quote or implication. Because public publishing is enabled, articles go live without a separate human approval step; monitor them and promptly correct/remove errors. Keep all tokens in Script Properties, never in source code or GitHub.
