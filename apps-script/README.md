@@ -15,7 +15,7 @@ WordPress status is hardcoded to `draft`. The code does not auto-publish. The au
 ## Script Properties
 
 Required:
-- `WP_ACCESS_TOKEN`: WordPress.com token with `posts` and `media` permissions.
+- `WP_ACCESS_TOKEN`: WordPress.com OAuth access token with `posts`, `media` and `taxonomy` permissions, created by the Agyan360 Render OAuth callback.
 - `WP_SITE`: `agyan360.wordpress.com`.
 - `AGYAN360_API_URL`: `https://agyan360-factcheck-api.onrender.com`.
 - `AGYAN360_AUTOMATION_TOKEN`: same secret configured on the Render API service.
@@ -36,8 +36,8 @@ Optional Telegram:
 2. Save.
 3. Run `stopAutoRun()` once. This sets `AUTO_RUN_ENABLED=false` and removes old pipeline triggers.
 4. Run `setup()` once.
-5. Run `testWPToken()` (read-only: checks the site's posts endpoint; it does not create a post).
-6. If Telegram is configured, run `testTelegramToken()` (read-only `getMe` call; it verifies the raw BotFather token and sends no message). A 404 points to an invalid/revoked or incorrectly formatted bot token; a chat-ID problem is checked when `sendMessage` runs.
+5. Run `testWPToken()` (read-only: checks the site's posts endpoint; it does not create a post). If it reports `invalid_token`, use the Agyan360 Render OAuth start page to create a new token; do not use a ChatGPT connector token, Client ID, Client Secret or authorization code.
+6. If Telegram is configured, run `testTelegramToken()` (read-only `getMe` call; it verifies the raw BotFather token and sends no message). A 404 points to an invalid/revoked or incorrectly formatted BotFather token; the test does not use the chat ID. A chat-ID problem is checked when `sendMessage` runs. The token test removes a pasted `Bearer ` prefix and surrounding quotes, then checks the raw BotFather token format.
 7. Run `runNewsPipeline()` once manually.
 8. Check the `Newsroom Log` sheet and WordPress Drafts.
 9. Only after a successful manual run, run `startAutoRun()` to enable the recurring schedule.
