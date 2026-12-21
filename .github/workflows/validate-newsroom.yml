@@ -34,7 +34,7 @@ jobs:
           const factPage = require('node:fs').readFileSync('fact-check.html', 'utf8');
           assert.match(homepage, /id=["']featureLayout["']/);
           assert.match(homepage, /id=["']newsGrid["']/);
-          assert.match(homepage, /aspect-ratio:16\\/9/);
+          assert.match(homepage, /aspect-ratio:16\/9/);
           assert.ok(homepage.includes('function groupOf(post)'));
           assert.ok(homepage.includes('function isEditorPick(post)'));
           assert.ok(homepage.includes('function attachImageFallbacks(root)'));
@@ -240,7 +240,7 @@ jobs:
           assert.ok(source.includes("temperature: 0.1"));
           assert.ok(source.includes("status:'draft'"));
           const tokenProbe = new Function('PropertiesService', 'UrlFetchApp', 'Logger',
-            source + '\\nreturn { testTelegramToken };'
+            source + '\nreturn { testTelegramToken };'
           )(
             { getScriptProperties: () => ({ getProperty: key => key === 'TELEGRAM_BOT_TOKEN' ? '123456:unit_test_token' : null }) },
             { fetch: url => ({
@@ -251,7 +251,7 @@ jobs:
           );
           tokenProbe.testTelegramToken();
           const failedTokenProbe = new Function('PropertiesService', 'UrlFetchApp', 'Logger',
-            source + '\\nreturn { testTelegramToken };'
+            source + '\nreturn { testTelegramToken };'
           )(
             { getScriptProperties: () => ({ getProperty: () => 'invalid_token' }) },
             { fetch: () => ({ getResponseCode: () => 404, getContentText: () => JSON.stringify({ ok: false, description: 'Not Found' }) }) },
