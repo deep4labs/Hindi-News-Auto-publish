@@ -1156,13 +1156,54 @@ function seedAIGalleryBatch() {
     log('AI_GALLERY_SEEDED','','','',item.title,item.angle,id,'','',
       'Generated unique symbolic image and saved to WordPress Media Library; key='+item.key);
   }
-  if(stop>=AI_GALLERY_ITEMS.length)props.setProperty('AI_GALLERY_SEED_INDEX','0');
-  Logger.log('AI gallery batch complete: '+created.length+' uploaded. Total catalog=25. Next index='+(stop>=AI_GALLERY_ITEMS.length?0:stop));
+  const complete=stop>=AI_GALLERY_ITEMS.length;
+  if(complete){
+    props.setProperty('AI_GALLERY_SEED_INDEX',String(AI_GALLERY_ITEMS.length));
+    props.setProperty('AI_GALLERY_SEED_COMPLETE','true');
+    props.setProperty('AI_GALLERY_SEED_AUTORUN','false');
+    clearGallerySeedTriggers_();
+    Logger.log('AI GALLERY COMPLETE: all 25 distinct images generated and saved to WordPress Media Library.');
+  } else if(props.getProperty('AI_GALLERY_SEED_AUTORUN')==='true') {
+    clearGallerySeedTriggers_();
+    ScriptApp.newTrigger('seedAIGalleryBatch').timeBased().after(120000).create();
+    Logger.log('Gallery seed continuation scheduled in 2 minutes. Uploaded '+created.length+' in this batch; progress '+stop+'/25.');
+  }
+  Logger.log('AI gallery batch complete: '+created.length+' uploaded. Catalog=25. Progress='+stop+'/25');
   return created;
 }
+function clearGallerySeedTriggers_() {
+  ScriptApp.getProjectTriggers().forEach(function(trigger) {
+    if(trigger.getHandlerFunction()==='seedAIGalleryBatch')ScriptApp.deleteTrigger(trigger);
+  });
+}
+function seedAIGalleryAll() {
+  const props=PropertiesService.getScriptProperties();
+  if(props.getProperty('AI_GALLERY_SEED_COMPLETE')==='true'){
+    Logger.log('AI gallery already contains all 25 catalog images. No new images were generated.');
+    return;
+  }
+  props.setProperty('AI_GALLERY_SEED_AUTORUN','true');
+  clearGallerySeedTriggers_();
+  Logger.log('Starting/resuming 25-image gallery seed in safe batches of 2, with a 2-minute pause between batches.');
+  seedAIGalleryBatch();
+}
+function continueAIGallerySeed() {
+  const props=PropertiesService.getScriptProperties();
+  if(props.getProperty('AI_GALLERY_SEED_COMPLETE')==='true'){
+    Logger.log('AI gallery already complete.');
+    return;
+  }
+  props.setProperty('AI_GALLERY_SEED_AUTORUN','true');
+  clearGallerySeedTriggers_();
+  seedAIGalleryBatch();
+}
 function resetAIGallerySeedProgress() {
-  PropertiesService.getScriptProperties().setProperty('AI_GALLERY_SEED_INDEX','0');
-  Logger.log('AI gallery seed index reset. Existing media items are not deleted.');
+  const props=PropertiesService.getScriptProperties();
+  props.setProperty('AI_GALLERY_SEED_INDEX','0');
+  props.setProperty('AI_GALLERY_SEED_COMPLETE','false');
+  props.setProperty('AI_GALLERY_SEED_AUTORUN','false');
+  clearGallerySeedTriggers_();
+  Logger.log('Seed progress reset only. Existing WordPress media items are NOT deleted; rerunning will create duplicates.');
 }
 
 function makeImage(article, token) {
