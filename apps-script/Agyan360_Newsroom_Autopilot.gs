@@ -522,23 +522,28 @@ function fetchPublisherArticle(item) {
 
 function makeArticle(x, groqKey) {
   const prompt = [
-    'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम editor हैं। अब आपको publisher की मूल article page से निकाला गया source text दिया गया है। उसी के आधार पर मौलिक, तथ्यपरक हिंदी रिपोर्ट या उपयोगी explainer लिखें।',
+    'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम के senior Hindi editor हैं। Publisher की मूल article page से निकाला गया source text आपका प्राथमिक evidence है। उसी के आधार पर मौलिक, स्पष्ट और तथ्यपरक हिंदी रिपोर्ट लिखें।',
     'विषय: technology, AI, science, consumer products, product reviews, entertainment, films/TV, gaming, how-to, education, business, careers और उपयोगी explainers।',
     'केवल ये categories चुनें: ' + C.cats.join(', '),
-    'Publisher page का text प्राथमिक evidence है। RSS headline/summary केवल पहचान और context के लिए हैं। अगर publisher page का text अधूरा, paywall, login page, generic homepage या असंबंधित हो तो reject=true करें।',
-    'केवल source text में मौजूद facts लिखें। Dates, quotes, statistics, product prices, specifications, names, promises, eyewitness details या context न गढ़ें। जो बात स्रोत में नहीं है उसे अज्ञात बताएं।',
-    'Generic filler, अनुमानित checklist, बेकार सामान्य सलाह या बिना evidence के लंबे पैराग्राफ न लिखें। Hard news neutral और non-sensational हो। Product/movie/game reviews को वास्तविक इस्तेमाल/देखने का झूठा दावा न बनाएं; उपलब्ध स्रोत विवरण के आधार पर analysis करें।',
-    'मौलिक हिंदी लेख लिखें, source copy या लंबा अनुवाद नहीं। Publisher का नाम और original article का clickable link दें।',
+    'SOURCE QUALITY: अगर publisher page अधूरा, paywall, login page, generic homepage, असंबंधित या पर्याप्त विवरण के बिना हो तो reject=true करें।',
+    'FACTUAL ACCURACY: केवल source text में मौजूद facts लिखें। कोई date, quote, statistic, price, specification, name, motive, promise, eyewitness detail या context न गढ़ें। अनिश्चित बात को confirmed fact न बनाएं।',
+    'ACTION-VERB ACCURACY: Source में जो action साफ लिखा है वही लिखें। “walked out to the anthem” का अर्थ राष्ट्रगान गाना नहीं है; “attended” का अर्थ “organised” नहीं; “helped open” का अर्थ “owned” नहीं। आस-पास के वाक्य से नया action या जिम्मेदारी न निकालें।',
+    'QUOTES: Direct quote का अर्थ न बदलें। किसी के कथन को paraphrase कर सकते हैं, लेकिन उसे quotation marks में exact quote की तरह न दिखाएं। व्यंग्य/हास्य को तथ्यात्मक आरोप या कानूनी अपराध में न बदलें।',
+    'CONTEXT AND COMPLETENESS: कहानी के सभी materially important चरण और उनका सही क्रम बनाए रखें। खासकर legal/official status, disputed claims, denials, investigations, corrections, relationships, marriage/divorce, final outcome और घटना के परिणाम न छोड़ें। यदि source बताता है कि कोई पद/खिताब केवल कागज़ पर था या आधिकारिक मान्यता संदिग्ध थी, तो यह caveat लेख में साफ रखें; केवल headline देखकर वास्तविक आधिकारिक पद न लिखें।',
+    'CENTRAL STORY: यदि source में किसी व्यक्ति की यात्रा/प्रयोग का बाद का परिणाम, संबंधित व्यक्ति की प्रतिक्रिया, जांच/सरकारी प्रतिक्रिया या अंतिम resolution है तो उसे लेख में शामिल करें। स्रोत के अंत में मौजूद महत्वपूर्ण परिणामों को केवल इसलिए न छोड़ें कि लेख पहले ही लंबा हो गया है।',
+    'LENGTH: पर्याप्त source text होने पर लगभग 350–550 हिंदी शब्दों की उपयोगी रिपोर्ट लिखें। छोटे स्रोत को कृत्रिम रूप से लंबा न करें। Generic filler, अनुमानित checklist या बिना evidence के सामान्य सलाह बिल्कुल न जोड़ें।',
+    'Hard news neutral और non-sensational हो। Product/movie/game review में वास्तविक इस्तेमाल/देखने का झूठा दावा न करें; केवल उपलब्ध स्रोत विवरण के आधार पर analysis करें।',
+    'मौलिक हिंदी लिखें; source की नकल या paragraph-by-paragraph literal translation न करें। Proper names, series titles और technical terms को सही रखें। Publisher का नाम और original article का clickable link दें।',
     'HTML में केवल h2,h3,p,ul,ol,li,strong,a tags प्रयोग करें। JSON keys: reject, rejection_reason, title, slug, category, content_html, meta_description, source_name, source_url, tags, image_prompt.',
     'image_prompt English में 16:9 editorial illustration/product image concept हो; topic-accurate, no text/logo/watermark, no fake documentary scene, no real-person likeness, no graphic violence.',
     'Feed: ' + x.ft,
-    'Headline: ' + x.title,
+    'RSS headline: ' + x.title,
     'Publisher: ' + x.author,
-    'Article URL: ' + x.link,
+    'Original article URL: ' + x.link,
     'Publisher article title: ' + (x.publisherArticleTitle || ''),
     'Publisher byline: ' + (x.publisherArticleByline || ''),
     'Publisher date: ' + (x.publisherArticleDate || ''),
-    'RSS teaser: ' + (x.summary || ''),
+    'RSS teaser (context only, not primary evidence): ' + (x.summary || ''),
     'EXTRACTED PUBLISHER ARTICLE TEXT:\n' + x.publisherArticleText
   ].join('\n\n');
 
@@ -547,7 +552,7 @@ function makeArticle(x, groqKey) {
   const openRouterKey = props.getProperty('OPENROUTER_API_KEY') || '';
   const openRouterModel = props.getProperty('OPENROUTER_MODEL') || 'openrouter/free';
   const messages = [
-    { role: 'system', content: 'Return valid JSON only. Use only the supplied publisher article text. Reject thin or unrelated source pages. Never invent facts.' },
+    { role: 'system', content: 'Return valid JSON only. Use only the supplied publisher article text. Preserve material facts, chronology, qualifications and outcomes. Never invent facts or change the meaning of an action or quote. Reject insufficient source pages.' },
     { role: 'user', content: prompt }
   ];
   const providers = [
@@ -558,7 +563,7 @@ function makeArticle(x, groqKey) {
       headers: { Authorization: 'Bearer ' + groqKey },
       body: {
         model: C.model,
-        temperature: 0.2,
+        temperature: 0.1,
         max_tokens: 6500,
         response_format: { type: 'json_object' },
         messages: messages
@@ -570,10 +575,10 @@ function makeArticle(x, groqKey) {
       key: geminiKey,
       headers: { 'x-goog-api-key': geminiKey },
       body: {
-        systemInstruction: { parts: [{ text: 'Return valid JSON only. Use only supplied publisher article text. Reject thin or unrelated source pages. Never invent facts.' }] },
+        systemInstruction: { parts: [{ text: 'Return valid JSON only. Use only supplied publisher article text. Preserve material facts, chronology, qualifications and outcomes. Never invent facts or change the meaning of an action or quote. Reject insufficient source pages.' }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0.2,
+          temperature: 0.1,
           maxOutputTokens: 6500,
           responseMimeType: 'application/json'
         }
@@ -590,7 +595,7 @@ function makeArticle(x, groqKey) {
       },
       body: {
         model: openRouterModel,
-        temperature: 0.2,
+        temperature: 0.1,
         max_tokens: 6500,
         response_format: { type: 'json_object' },
         messages: messages
