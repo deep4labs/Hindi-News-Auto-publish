@@ -33,6 +33,11 @@ jobs:
           assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
           assert.ok(source.includes('function isEligibleStory(item)'));
           assert.ok(source.includes('function resolveGoogleNewsArticleUrl(url)'));
+          assert.ok(source.includes('TECH_DIRECT_ARSTECH'));
+          assert.ok(source.includes('ENTERTAINMENT_VARIETY'));
+          assert.ok(source.includes('function googleNewsCooldownActive()'));
+          assert.ok(source.includes('setGoogleNewsCooldown(30)'));
+          assert.ok(source.includes('Math.min(all.length, 10)'));
           assert.ok(source.includes('function fetchPublisherArticle(item)'));
           assert.ok(source.includes('publisherArticleText.length < 700'));
           assert.ok(source.includes('ARTICLE_FETCH_REJECT'));
