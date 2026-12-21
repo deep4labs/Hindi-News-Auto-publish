@@ -38,6 +38,11 @@ function runNewsPipeline(){
     const groqKey = props.getProperty('GROQ_API_KEY') || '';
     const wpToken = credential_(props, 'WP_ACCESS_TOKEN', 'WordPress');
     const site = props.getProperty('WP_SITE') || C.site;
+    if (dailyPublishedTotal_() >= C.dailyTarget) {
+      log('DAILY_TARGET_REACHED','','','','','','','','',
+        'Daily public-post target reached (' + C.dailyTarget + '). Pipeline stopped before fetching or publishing another story.');
+      return;
+    }
     const seen = seenLinks();
     const runSeen = new Set(); // Also deduplicate across feeds within this execution.
     const all = [];
@@ -453,12 +458,20 @@ function editorialDiversityBonus_(item) {
  const counts=dailyAngleCounts_(),angle=editorialAngle_(item);
  return Math.max(-24,12-(Number(counts[angle]||0)*12));
 }
+function dailyPublishedTotal_() {
+ const props=PropertiesService.getScriptProperties();
+ const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
+ try { const data=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}'); return data.date===today?Number(data.total||0):0; }
+ catch (_) { return 0; }
+}
 function recordPublishedAngle_(item,article) {
  const props=PropertiesService.getScriptProperties();
  const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
+ const raw=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}');
  const data=dailyAngleCounts_(),angle=String(article.editorial_angle||editorialAngle_(item)).toLowerCase();
  data[angle]=Number(data[angle]||0)+1;
- props.setProperty('AI_DAILY_ANGLE_COUNTS',JSON.stringify({date:today,counts:data}));
+ const total=(raw.date===today?Number(raw.total||0):0)+1;
+ props.setProperty('AI_DAILY_ANGLE_COUNTS',JSON.stringify({date:today,counts:data,total:total}));
 }
 function sortCandidates_(items) {
  return items.sort(function(a,b) {
