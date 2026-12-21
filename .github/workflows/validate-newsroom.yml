@@ -23,9 +23,34 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const assert = require('node:assert/strict');
+          const vm = require('node:vm');
           const source = fs.readFileSync('apps-script/Agyan360_Newsroom_Autopilot.gs', 'utf8');
 
           new Function(source);
+          vm.runInNewContext(source + `
+            const normalized = numericTokens_('१,७२५,१३६ viewers and 75.520 percent');
+            if (!normalized.has('1725136') || !normalized.has('75.52')) {
+              throw new Error('Hindi digit / decimal normalization failed.');
+            }
+            const item = {
+              title: '1,725,136 admissions',
+              publisherArticleTitle: '75.52 percent share',
+              publisherArticleDate: '',
+              publisherArticleText: 'The source says 1,725,136 admissions and 75.52 percent.'
+            };
+            const badNumbers = findUnsupportedNumericClaims_(
+              { title: '', meta_description: '', content_html: '<p>1,725,246 admissions and 75.52 percent.</p>' },
+              item
+            );
+            if (!badNumbers.includes('1725246')) {
+              throw new Error('Unsupported source number was not rejected.');
+            }
+            const goodNumbers = findUnsupportedNumericClaims_(
+              { title: '', meta_description: '', content_html: '<p>1,725,136 admissions and 75.52 percent.</p>' },
+              item
+            );
+            if (goodNumbers.length) throw new Error('Supported source numbers were incorrectly rejected.');
+          `, {});
           assert.ok(source.includes('Object.keys(props).forEach'));
           assert.ok(!source.includes('getProperties().forEach'));
           assert.ok(source.includes('/^-?\\d+$/'));
@@ -49,6 +74,11 @@ jobs:
           assert.ok(source.includes("350–550 हिंदी शब्दों"));
           assert.ok(source.includes("temperature: 0.1"));
           assert.ok(source.includes("status:'draft'"));
+          assert.ok(source.includes("function numericTokens_"));
+          assert.ok(source.includes("function findUnsupportedNumericClaims_"));
+          assert.ok(source.includes("FACT_CHECK_NUMERIC_MISMATCH"));
+          assert.ok(source.includes("NUMERIC FACT CHECK"));
+          assert.ok(source.includes("check(candidate, x);"));
 
           console.log('Apps Script parses and newsroom safety checks passed.');
           NODE
