@@ -25,18 +25,17 @@ jobs:
           const { app } = require('./api/server.js');
 
           function inlineScripts(html) {
-            return [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-              .filter(match => !/application\\/ld\\+json/i.test(match[1]))
+            return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+              .filter(match => !/application\/ld\+json/i.test(match[1]))
               .map(match => match[2])
               .filter(script => script.trim());
           }
-
           const homepage = require('node:fs').readFileSync('index.html', 'utf8');
           const factPage = require('node:fs').readFileSync('fact-check.html', 'utf8');
           assert.match(homepage, /id=["']breakingText["']/);
           assert.match(homepage, /id=["']breakingLink["']/);
           assert.ok(homepage.includes('document.addEventListener("click"'));
-          assert.ok(!homepage.includes('\\\\ndocument.addEventListener'));
+          assert.ok(!homepage.includes('\\ndocument.addEventListener'));
           inlineScripts(homepage).forEach(script => new Function(script));
           inlineScripts(factPage).forEach(script => new Function(script));
           assert.ok(factPage.includes('function syncRequiredFields()'));
