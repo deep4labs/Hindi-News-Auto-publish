@@ -4,7 +4,7 @@ Google Apps Script newsroom automation with a small Node.js API on Render.
 
 ## Current pipeline
 
-RSS discovery → publisher article fetch → source extraction → Hindi article generation → numeric/source consistency checks → optional featured image → WordPress **public post** → Google Sheets log → Telegram channel broadcast.
+AI-only RSS discovery across major launches/research/tools plus separate work, students/kids, home/family, older-adult/accessibility, small-business, creator, healthcare, privacy/safety and agentic-AI angles → publisher article fetch → source extraction → high-importance Hindi explainer/news → numeric/source consistency checks → fresh AI featured image or relevant non-repeating WordPress gallery image → public post → Google Sheets → Telegram channel `@agyan360`.
 
 - Current Apps Script entry point: `apps-script/Agyan360_Newsroom_Autopilot.gs`.
 - AI text provider order: Groq (`openai/gpt-oss-120b`) → Gemini (`gemini-3.8-flash`) → OpenRouter. A provider is skipped when its key is not configured.
@@ -13,8 +13,8 @@ RSS discovery → publisher article fetch → source extraction → Hindi articl
 - The publisher article page is fetched. Article text is extracted from JSON-LD `articleBody` or article/main HTML. Source text shorter than 700 characters is rejected.
 - The AI prompt protects chronology, quotes, legal/official status, disputed claims and material outcomes. It must not invent facts or change the meaning of actions.
 - A conservative source-number check compares numbers in the generated title, slug, meta description and article body with numbers present in the publisher headline/date/article text. This is a consistency safeguard, not independent proof that the publisher's data is true.
-- Candidate processing has a runtime budget. A candidate is sent to WordPress with `status=publish` only after source extraction, editorial eligibility and output checks pass. The response must confirm `status=publish`; an uncertain response stops the candidate loop. Sheet or Telegram errors after a confirmed post cannot make the run publish a second candidate.
-- Featured-image generation is optional. Render tries Gemini image generation and then OpenAI when configured. A public post can be created without a featured image because `imageRequired:false`; image quota/provider availability remains a separate dependency.
+- Editorial filters reject low-value/clickbait/rumor or vague non-AI stories and prioritize major model/tool releases, research, benchmarks, safety/privacy, policy, real-world deployments and useful AI workflows. Daily published angles are tracked to promote audience variety. The script caps public posts at 18 per calendar day. Candidate processing has a runtime budget. A candidate is sent to WordPress with `status=publish` only after source extraction, editorial eligibility and output checks pass. The response must confirm `status=publish`; an uncertain response stops the candidate loop. Sheet or Telegram errors after a confirmed post cannot make the run publish a second candidate.
+- Fresh featured-image generation is attempted first. If it fails, the script selects a source-relevant symbolic illustration from the tagged WordPress AI gallery and avoids reusing the last 18 image IDs. A 25-topic gallery catalog is included. `seedAIGalleryBatch()` generates/uploads 2 images per run; run it repeatedly until all 25 are saved. Actual generation still requires a working image provider/quota (Gemini or configured OpenAI). If both fail and the gallery is not seeded, publication may continue without a featured image.
 - Automatic scheduling is off by default. `startAutoRun()` enables the recurring 80-minute minimum-delay schedule; `stopAutoRun()` disables it and removes its trigger.
 
 ## Homepage editorial rules
@@ -38,7 +38,7 @@ RSS discovery → publisher article fetch → source extraction → Hindi articl
 
 ## Required private configuration
 
-Apps Script Script Properties: `WP_ACCESS_TOKEN`, `WP_SITE`, optional `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `SHEET_ID` or `NEWS_LOG_SHEET_ID`, `AGYAN360_API_URL`, `AGYAN360_AUTOMATION_TOKEN`, and optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHANNEL_ID`. Set `TELEGRAM_CHANNEL_ID` to `@publicchannel` or a private channel ID beginning `-100`; the bot must be a channel admin with Post Messages permission. The old `TELEGRAM_CHAT_ID` is not used for public broadcast.
+Apps Script Script Properties: `WP_ACCESS_TOKEN`, `WP_SITE`, optional `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `SHEET_ID` or `NEWS_LOG_SHEET_ID`, `AGYAN360_API_URL`, `AGYAN360_AUTOMATION_TOKEN`, and optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHANNEL_ID`. `TELEGRAM_CHANNEL_ID` defaults to `@agyan360` but can be overridden; verify this is the actual channel username. The bot must be a channel admin with Post Messages permission. The old `TELEGRAM_CHAT_ID` is not used for public broadcast.
 
 Render environment: `GEMINI_API_KEY`, `GOOGLE_FACT_CHECK_API_KEY`, `AGYAN360_AUTOMATION_TOKEN`, optional `OPENAI_API_KEY`, `CORS_ORIGIN`, and WordPress OAuth variables when the OAuth callback is used.
 
@@ -46,7 +46,7 @@ Never put access tokens, API keys, OAuth secrets or Telegram bot tokens in GitHu
 
 ## One-time Apps Script import
 
-A GitHub commit does not sync a separate Apps Script project. Import the complete current Apps Script file once into the target Apps Script editor, replacing its old contents. Save it, run `stopAutoRun()` once to remove any old triggers, run `setup()`, `testWPToken()`, `testTelegramToken()`, and `testTelegramBroadcast()` after configuring the channel. A manual `runNewsPipeline()` publishes one public post, not a draft. Keep automatic scheduling off until the live published post and channel broadcast have been verified.
+A GitHub commit does not sync a separate Apps Script project. Import the complete current Apps Script file once into the target Apps Script editor, replacing its old contents. Save it, run `stopAutoRun()` once to remove any old triggers, run `setup()`, `testWPToken()`, `testTelegramToken()`, and `testTelegramBroadcast()`. Then run `seedAIGalleryBatch()` repeatedly (each call saves up to 2 of 25 images; check `AI_GALLERY_SEED_INDEX` and `AI_GALLERY_SEEDED` logs) until the gallery is complete. A manual `runNewsPipeline()` publishes one public post. Keep automatic scheduling off until one post, its image, and channel broadcast are verified. The 80-minute schedule is approximately 18 runs/day and code caps posts at 18/day.
 
 ## Verification boundary
 
