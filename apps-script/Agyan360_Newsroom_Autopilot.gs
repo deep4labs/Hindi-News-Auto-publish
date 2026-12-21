@@ -1,7 +1,7 @@
 // Agyan360 Newsroom automation (Google Apps Script; no n8n). RSS -> Groq original Hindi story -> Gemini image API -> WP post -> Sheets log -> Telegram.
 // AI text failover order: Groq primary -> Gemini 3.8 Flash -> OpenRouter (set OPENROUTER_MODEL to a currently available free model). Providers without keys are skipped. Add Script Properties: GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY, OPENROUTER_MODEL, WP_ACCESS_TOKEN, WP_SITE, SHEET_ID, AGYAN360_API_URL, AGYAN360_AUTOMATION_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID. TELEGRAM_CHANNEL_ID must be a channel username (@name) or private channel ID (-100…). Categories deliberately exclude National/International.
 // Save this file in your actual Apps Script project, run setup(), authorize, then manually run runNewsPipeline() to test. GitHub commit alone doesn't deploy/activate.
-const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'publish',telegramChannel:'@agyan360',dailyTarget:18,galleryTarget:25,galleryBatch:2,imageRequired:false,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','AI for Work','AI for Students & Kids','AI for Home & Family','AI for Seniors','AI for Creators','AI for Small Business','AI Safety & Privacy','AI Health & Accessibility','How-To Guides','Science & Explainers'],feeds:[
+const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'publish',telegramChannel:'@agyan360',dailyTarget:18,galleryTarget:25,galleryBatch:2,imageRequired:true,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','AI for Work','AI for Students & Kids','AI for Home & Family','AI for Seniors','AI for Creators','AI for Small Business','AI Safety & Privacy','AI Health & Accessibility','How-To Guides','Science & Explainers'],feeds:[
  ['AI_NEWS','https://news.google.com/rss/search?q=(AI+model+launch+OR+AI+research+breakthrough+OR+AI+policy+OR+AI+safety+OR+AI+industry+major+update)&hl=en-IN&gl=IN&ceid=IN:en'],
  ['AI_TOOLS','https://news.google.com/rss/search?q=(AI+tool+launch+OR+AI+software+release+OR+AI+app+review+OR+AI+productivity+tool)&hl=en-IN&gl=IN&ceid=IN:en'],
  ['AI_WORK_PRO','https://news.google.com/rss/search?q=(AI+for+work+OR+AI+workflow+OR+AI+professional+productivity+OR+AI+office+automation+OR+AI+for+developers+OR+AI+for+teachers)&hl=en-IN&gl=IN&ceid=IN:en'],
@@ -1250,6 +1250,95 @@ function makeImage(article, token) {
   const mediaId = Number(media.ID || media.id);
   if (!mediaId) throw Error('WordPress media response did not include a media ID.');
   return mediaId;
+}
+
+/**
+ * Repairs existing published posts that have no featured image.
+ * Each run creates at most 3 original topic illustrations by default.
+ * This updates only featured_image; it does not change post text or status.
+ */
+function repairMissingFeaturedImages(maxImages) {
+  const props = PropertiesService.getScriptProperties();
+  const token = credential_(props, 'WP_ACCESS_TOKEN', 'WordPress');
+  const site = encodeURIComponent(props.getProperty('WP_SITE') || C.site);
+  const limit = Math.max(1, Math.min(Number(maxImages) || 3, 5));
+  let page = 1;
+  let scanned = 0;
+  let updated = 0;
+  const failures = [];
+
+  while (page <= 10 && updated < limit) {
+    const listResponse = UrlFetchApp.fetch(C.wp + site + '/posts/?number=20&page=' + page + '&status=publish', {
+      method: 'get',
+      headers: { Authorization: 'Bearer ' + token },
+      muteHttpExceptions: true,
+      timeoutSeconds: 20
+    });
+    if (listResponse.getResponseCode() < 200 || listResponse.getResponseCode() > 299) {
+      throw Error('WordPress posts list HTTP ' + listResponse.getResponseCode() + ': ' +
+        listResponse.getContentText().slice(0, 300));
+    }
+    const listData = JSON.parse(listResponse.getContentText());
+    const posts = Array.isArray(listData.posts) ? listData.posts : [];
+    if (!posts.length) break;
+
+    for (let i = 0; i < posts.length && updated < limit; i++) {
+      const post = posts[i];
+      scanned++;
+      if (String(post.featured_image || '').trim()) continue;
+      const postId = Number(post.ID || post.id);
+      if (!postId) continue;
+
+      let title = plainTextFromHtml(post.title || 'AI and technology update').slice(0, 220);
+      try {
+        const excerpt = plainTextFromHtml(post.excerpt || post.content || '').slice(0, 650);
+        const categoryNames = post.categories ? Object.keys(post.categories).map(function(key) {
+          const category = post.categories[key];
+          return typeof category === 'string' ? category : (category && category.name) || '';
+        }).filter(Boolean) : [];
+        const article = {
+          title: title,
+          meta_description: excerpt,
+          content_html: post.content || '',
+          category: categoryNames[0] || 'AI & Technology',
+          tags: [],
+          image_prompt: 'Create an original, polished 16:9 symbolic editorial illustration for this published Hindi technology article. Topic: ' +
+            title + '. Context: ' + excerpt +
+            '. Show the topic conceptually, not as a documentary image. Do not invent or depict real people, a specific unverified event, official logos, readable text or watermarks.'
+        };
+        const imageId = makeImage(article, token);
+        const editResponse = UrlFetchApp.fetch(C.wp + site + '/posts/' + postId, {
+          method: 'post',
+          contentType: 'application/json',
+          headers: { Authorization: 'Bearer ' + token },
+          payload: JSON.stringify({ featured_image: Number(imageId) }),
+          muteHttpExceptions: true,
+          timeoutSeconds: 20
+        });
+        if (editResponse.getResponseCode() < 200 || editResponse.getResponseCode() > 299) {
+          throw Error('WordPress post image update HTTP ' + editResponse.getResponseCode() + ': ' +
+            editResponse.getContentText().slice(0, 250));
+        }
+        const editData = JSON.parse(editResponse.getContentText());
+        if (editData.error) throw Error(JSON.stringify(editData.error));
+        log('IMAGE_BACKFILL_APPLIED', '', '', '', title, article.category, imageId,
+          editData.URL || editData.link || '', imageId,
+          'Original topic illustration uploaded and attached to existing published post ID ' + postId + '.');
+        updated++;
+      } catch (err) {
+        const message = 'Post ' + postId + ': ' + String(err.message || err).slice(0, 250);
+        failures.push(message);
+        log('IMAGE_BACKFILL_FAILED', '', '', '', title, 'AI & Technology', '', '', '', message);
+      }
+    }
+    if (posts.length < 20) break;
+    page++;
+  }
+
+  const summary = 'Scanned=' + scanned + '; images_attached=' + updated +
+    '; failures=' + failures.length + '; max_per_run=' + limit;
+  Logger.log('FEATURED IMAGE REPAIR: ' + summary);
+  return { scanned: scanned, updated: updated, failures: failures, summary: summary };
 }
 
 // Podcast generation has been removed from the newsroom workflow by design.
