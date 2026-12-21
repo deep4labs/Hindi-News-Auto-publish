@@ -39,12 +39,34 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 7. Check the Newsroom Log sheet for the source status, WordPress draft ID, image ID, and Telegram result.
 8. Only after a successful manual test, run `startAutoRun()` to enable the recurring schedule.
 
-## New source-number consistency safeguard
+## Latest cross-system repairs
 
-- Every generated number in the article title, meta description and HTML body is compared with numeric values present in the publisher title/date/article text. Hindi digits and comma-grouped numbers are normalized before comparison.
-- If a generated number is not present in the supplied publisher evidence, that provider's draft is rejected and the next configured AI provider is tried. If no provider passes, the story is not sent to WordPress; a `FACT_CHECK_REJECT` row is written when numeric mismatches caused the rejection.
-- Provider output now passes the existing structural, category, source URL, HTML-safety, article-length and numeric checks before it is accepted, so a parseable but invalid first response no longer prevents failover.
-- This is a conservative **source-number consistency check**, not independent verification that the publisher's own figures are true. It does not prove that a number is attached to the correct event/metric, catch missing facts, or replace confirmation against an official/primary source. WordPress remains Draft-only.
+### Apps Script newsroom
+- Added parallel RSS retrieval with isolated feed parsing and one retry for transient HTTP 429/5xx responses.
+- Added bounded request timeouts: RSS 12s, publisher pages 20s, AI providers 45s, WordPress media/post 30s, Telegram 20s, and WordPress token check 20s. Google News resolver requests retain their own timeout.
+- The candidate loop stops before starting another candidate after its four-minute processing budget.
+- After WordPress confirms a Draft, Sheet/deduplication/Telegram errors are isolated; they cannot make the loop continue to another candidate and create a second Draft in the same run.
+- If WordPress returns success without a post ID, the run stops with `WP_POST_RESULT_UNCERTAIN` instead of trying another candidate.
+- Missing Telegram configuration is logged as `TELEGRAM_SKIPPED`.
+- Numeric source-consistency checking includes the title, slug, meta description and article body. Hindi digits, western comma groups and Indian comma groups are normalized.
+- Image filenames now use an extension matching the returned MIME type. WordPress media remains optional.
+
+### Website and Fact Check
+- Fixed the homepage inline JavaScript parse error caused by a literal backslash-n sequence.
+- Added the missing breaking-news link/text elements referenced by the homepage script.
+- Fact Check form required fields now follow the selected tab; hidden fields no longer block the active form.
+- Fact Check health messaging distinguishes Text/URL lookup keys from Gemini media-claim extraction requirements.
+- Social-post URL mode now requires both a valid HTTP/HTTPS URL and a claim. Optional image/video context is passed as disambiguation only, never as evidence.
+- WordPress OAuth callback failures now produce a short non-secret Render log reference.
+
+### CI and documentation
+- GitHub Actions now parses the homepage and Fact Check inline JavaScript, checks the missing homepage element IDs, runs local API route smoke tests, tests RSS batch retries and checks WordPress Draft payload safety.
+- Updated the root, Apps Script and API setup guides. Removed old instructions referring to obsolete script behavior, old OAuth helper examples and the incorrect WordPress `/me/` token test.
+
+### Limits of automated fact checks
+- Generated numbers are compared to values present in publisher title/date/article text. This is a conservative **source-number consistency check**, not independent verification that the publisher's data is true or that each figure is attached to the correct metric.
+- No CI test can use the user's private Apps Script properties or prove WordPress/Sheets/Telegram delivery. A passing GitHub run is not an end-to-end account test.
+- WordPress remains Draft-only.
 
 ## Known external dependencies / limitations
 
