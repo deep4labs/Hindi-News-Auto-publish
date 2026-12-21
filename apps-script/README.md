@@ -37,9 +37,10 @@ Optional Telegram:
 3. Run `stopAutoRun()` once. This sets `AUTO_RUN_ENABLED=false` and removes old pipeline triggers.
 4. Run `setup()` once.
 5. Run `testWPToken()` (read-only: checks the site's posts endpoint; it does not create a post).
-6. Run `runNewsPipeline()` once manually.
-7. Check the `Newsroom Log` sheet and WordPress Drafts.
-8. Only after a successful manual run, run `startAutoRun()` to enable the recurring schedule.
+6. If Telegram is configured, run `testTelegramToken()` (read-only `getMe` call; it verifies the raw BotFather token and sends no message). A 404 points to an invalid/revoked or incorrectly formatted bot token; a chat-ID problem is checked when `sendMessage` runs.
+7. Run `runNewsPipeline()` once manually.
+8. Check the `Newsroom Log` sheet and WordPress Drafts.
+9. Only after a successful manual run, run `startAutoRun()` to enable the recurring schedule.
 
 ## Logs and safety
 
