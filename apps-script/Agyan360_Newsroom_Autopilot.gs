@@ -50,7 +50,9 @@ function runNewsPipeline(){
         const article = makeArticle(item, groqKey);
         if (!article || article.reject || !C.cats.includes(article.category)) {
           log('REJECT',item.ft,item.title,item.link,article && article.title || '',
-              article && article.category || '','','','','Not relevant or invalid category');
+              article && article.category || '','','','',
+              article && (article.rejection_reason || article.reason) ||
+              'Not relevant or insufficient source evidence');
           continue;
         }
         check(article, item);
@@ -174,12 +176,9 @@ function isEligibleStory(item) {
   const summary = clean(item.summary || '');
   const publisher = clean(item.author || '');
   const publisherUrl = String(item.publisherUrl || item.link || '');
-  let host = '';
-  try {
-    host = new URL(publisherUrl).hostname.toLowerCase().replace(/^www\./, '');
-  } catch (_) {
-    return false;
-  }
+  const hostMatch = publisherUrl.match(/^https?:\/\/([^\/?#]+)/i);
+  if (!hostMatch) return false;
+  const host = hostMatch[1].toLowerCase().replace(/^www\./, '').split(':')[0];
   const socialHosts = [
     'facebook.com', 'youtube.com', 'youtu.be', 'instagram.com',
     'tiktok.com', 'x.com', 'twitter.com', 'reddit.com', 'linkedin.com'
