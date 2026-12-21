@@ -266,12 +266,15 @@ jobs:
               author: 'Publisher Example',
               publisherArticleText: 'Publisher article evidence with sufficient detail for validating the generated Hindi draft. '.repeat(12),
               publisherArticleTitle: 'Test publisher article',
-              publisherArticleDate: ''
+              publisherArticleDate: '',
+              ft: 'AI_NEWS',
+              summary: 'AI research model release with verified update'
             };
             const safeArticle = {
               title: 'A factual technology report',
               slug: 'factual-technology-report',
               category: 'Technology',
+              editorial_angle: 'AI_RESEARCH_AND_MODELS',
               content_html: '<p>' + 'Publisher-grounded report text. '.repeat(24) + '</p><p>' +
                 'Additional context retained from the original source. '.repeat(12) + '</p><p>' +
                 'The report closes with the source reference. '.repeat(8) +
@@ -328,8 +331,20 @@ jobs:
           assert.ok(source.includes('const allowedTags = new Set'));
           assert.ok(source.includes('const allowedLinkAttributes = new Set'));
           assert.ok(source.includes('function resolveGoogleNewsArticleUrl(url)'));
-          assert.ok(source.includes('TECH_DIRECT_ARSTECH'));
-          assert.ok(source.includes('ENTERTAINMENT_VARIETY'));
+          assert.ok(source.includes('AI_DIRECT_ARSTECH'));
+          assert.ok(source.includes('AI_STUDENTS_KIDS'));
+          assert.ok(source.includes('AI_HOME_FAMILY'));
+          assert.ok(source.includes('AI_SENIORS_ACCESS'));
+          assert.ok(source.includes('function seedAIGalleryBatch()'));
+          assert.ok(source.includes('function makeGalleryImage(article, token)'));
+          assert.ok(source.includes('AI_GALLERY_ITEMS.length'));
+          assert.ok(source.includes('slice(-18)'));
+          assert.ok(source.includes('dailyPublishedTotal_() >= C.dailyTarget'));
+          assert.ok(source.includes('dailyTarget:18'));
+          assert.ok(source.includes('editorialPriority_(item) < 45'));
+          assert.ok(source.includes('Invalid or missing editorial_angle.'));
+          assert.ok(source.includes("telegramChannel:'@agyan360'"));
+          assert.ok(!source.includes("['ENTERTAINMENT_VARIETY','https://variety.com/feed/']"), 'AI newsroom should not include entertainment feeds');
           assert.ok(source.includes('function googleNewsCooldownActive()'));
           assert.ok(source.includes('setGoogleNewsCooldown(30)'));
           assert.ok(source.includes('Math.min(all.length, 10)'));
@@ -382,5 +397,5 @@ jobs:
           assert.ok(source.includes("NUMERIC FACT CHECK"));
           assert.ok(source.includes("check(candidate, x);"));
 
-          console.log('Apps Script parses and newsroom safety checks passed.');
+          console.log('Apps Script parses; AI relevance, daily cap, audience-angle diversity, 25-image gallery fallback, and newsroom safety checks passed.');
           NODE
