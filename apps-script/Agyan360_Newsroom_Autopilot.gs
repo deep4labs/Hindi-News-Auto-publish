@@ -870,22 +870,45 @@ function check(article, item) {
     throw Error('Article body is too short or lacks a useful paragraph structure.');
   }
   const allowedTags = new Set(['h2', 'h3', 'p', 'ul', 'ol', 'li', 'strong', 'a']);
+  const allowedLinkAttributes = new Set(['href', 'rel', 'target', 'title']);
   const htmlTags = article.content_html.match(/<\/?[a-z][a-z0-9]*\b[^>]*>/gi) || [];
   htmlTags.forEach(function(tag) {
-    const match = tag.match(/^<\/?([a-z][a-z0-9]*)\b/i);
-    const tagName = match ? match[1].toLowerCase() : '';
+    const match = tag.match(/^<(\/?)\s*([a-z][a-z0-9]*)\b/i);
+    const closing = Boolean(match && match[1]);
+    const tagName = match ? match[2].toLowerCase() : '';
     if (!allowedTags.has(tagName)) {
       throw Error('Unsupported HTML element in generated article: ' + (tagName || 'unknown'));
     }
+    const attrText = tag.replace(/^<\/?\s*[a-z][a-z0-9]*\b/i, '').replace(/>$/, '').trim();
+    if (closing) {
+      if (attrText) throw Error('Attributes are not allowed on closing HTML tags.');
+      return;
+    }
+    if (tagName !== 'a') {
+      if (attrText) throw Error('Attributes are not allowed on ' + tagName + ' elements.');
+      return;
+    }
+    const attributes = [];
+    const attributePattern = /([a-z][a-z0-9:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+    const remainder = attrText.replace(attributePattern, function(full, name) {
+      const key = String(name).toLowerCase();
+      if (!allowedLinkAttributes.has(key)) {
+        throw Error('Unsupported link attribute in generated article: ' + key);
+      }
+      if (attributes.indexOf(key) !== -1) {
+        throw Error('Duplicate link attribute in generated article: ' + key);
+      }
+      attributes.push(key);
+      return '';
+    }).trim();
+    if (remainder) throw Error('Malformed or unquoted link attribute in generated article.');
+    if (attributes.indexOf('href') === -1) throw Error('Generated article link is missing href.');
   });
   const links = article.content_html.matchAll(/\bhref\s*=\s*["']([^"']+)["']/gi);
   for (const link of links) {
     if (!/^https?:\/\//i.test(link[1].trim())) {
       throw Error('Generated article contains a non-HTTP(S) link.');
     }
-  }
-  if (/\son[a-z]+\s*=|javascript:/i.test(article.content_html)) {
-    throw Error('Unsafe event handler or JavaScript URL found in generated article.');
   }
   if (!article.content_html.includes(item.link)) {
     article.content_html += '<p><strong>स्रोत:</strong> <a href="' +
