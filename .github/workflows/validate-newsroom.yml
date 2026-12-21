@@ -68,7 +68,29 @@ jobs:
               assert.equal(health.ok, true);
               assert.equal(typeof health.configured.wordpressOAuth, 'boolean');
               assert.equal(health.capabilities.imageProviderQuotaVerified, false);
-              assert.match((await require('node:fs').promises.readFile('api/server.js', 'utf8')), /size: "1536x864"/);
+              const apiSource = await require('node:fs').promises.readFile('api/server.js', 'utf8');
+              assert.ok(apiSource.includes('auth.searchParams.set("scope", "posts media taxonomy")'));
+              assert.ok(apiSource.includes('rest/v1.1/sites/'));
+              assert.ok(apiSource.includes('WordPress issued a token'));
+              assert.match(apiSource, /size: "1536x864"/);
+
+              process.env.WP_CLIENT_ID = 'ci-client-id';
+              process.env.WP_CLIENT_SECRET = 'ci-client-secret';
+              process.env.WP_REDIRECT_URI = 'https://ci.example/callback';
+              process.env.WP_OAUTH_STATE_SECRET = 'ci-state-secret-at-least-32-bytes-long';
+              process.env.WP_SITE_SLUG = 'agyan360.wordpress.com';
+              const oauthStart = await fetch(base + '/auth/wp/start', { redirect: 'manual' });
+              assert.equal(oauthStart.status, 302);
+              const oauthLocation = new URL(oauthStart.headers.get('location'));
+              assert.equal(oauthLocation.origin, 'https://public-api.wordpress.com');
+              assert.equal(oauthLocation.pathname, '/oauth2/authorize');
+              assert.equal(oauthLocation.searchParams.get('scope'), 'posts media taxonomy');
+              assert.equal(oauthLocation.searchParams.get('blog'), 'agyan360.wordpress.com');
+              delete process.env.WP_CLIENT_ID;
+              delete process.env.WP_CLIENT_SECRET;
+              delete process.env.WP_REDIRECT_URI;
+              delete process.env.WP_OAUTH_STATE_SECRET;
+              delete process.env.WP_SITE_SLUG;
 
               const missingUrlResponse = await fetch(base + '/api/fact-check', {
                 method: 'POST',
@@ -288,6 +310,18 @@ jobs:
           assert.ok(source.includes('function sortCandidates_(items)'));
           assert.ok(source.includes('sortCandidates_(all)'));
           assert.ok(source.includes('function testTelegramToken()'));
+          assert.ok(source.includes('function credential_'));
+          assert.ok(source.includes("credential_(props, 'WP_ACCESS_TOKEN', 'WordPress')"));
+          assert.ok(source.includes("credential_(props, 'TELEGRAM_BOT_TOKEN', 'Telegram bot')"));
+          const credentialProbe = new Function(source + '\nreturn { credential_ };')();
+          assert.equal(
+            credentialProbe.credential_({ getProperty: () => '  Bearer "unit-test-token"  ' }, 'TOKEN', 'Test'),
+            'unit-test-token'
+          );
+          assert.throws(
+            () => credentialProbe.credential_({ getProperty: () => 'bad token with spaces' }, 'TOKEN', 'Test'),
+            /raw-token format/
+          );
           assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
           assert.ok(source.includes('function isEligibleStory(item)'));
           assert.ok(source.includes('const allowedTags = new Set'));
