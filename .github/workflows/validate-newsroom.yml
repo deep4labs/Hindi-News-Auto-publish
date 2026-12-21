@@ -347,7 +347,8 @@ jobs:
           assert.ok(source.includes('function telegramBroadcast('));
           assert.ok(source.includes('function testTelegramBroadcast()'));
           assert.ok(source.includes('TELEGRAM_CHANNEL_ID'));
-          const broadcastMessage = helpers.buildTelegramBroadcastMessage_(
+          const broadcastHelpers = new Function(source + '\nreturn { buildTelegramBroadcastMessage_ };')();
+          const broadcastMessage = broadcastHelpers.buildTelegramBroadcastMessage_(
             { title: 'AI <update>', meta_description: 'Summary & context.', category: 'AI News' },
             { link: 'https://publisher.example/story' },
             { URL: 'https://agyan360.wordpress.com/?p=77' }
