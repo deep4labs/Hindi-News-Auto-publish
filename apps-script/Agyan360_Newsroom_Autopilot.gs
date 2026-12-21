@@ -23,9 +23,11 @@ function runNewsPipeline(){
     const seen = seenLinks();
     const all = [];
 
-    C.feeds.forEach(function(feedConfig) {
+    fetchFeedsBatch(C.feeds).forEach(function(feedResult) {
+      const feedConfig = feedResult.config;
       try {
-        const items = feedWithRetry(feedConfig[1]).slice(0, 20);
+        if (feedResult.error) throw Error(feedResult.error);
+        const items = feedResult.items.slice(0, 20);
         const stats = { fetched: items.length, accepted: 0, duplicate: 0, blocked: 0, noUrl: 0, rejectionReasons: {} };
         items.forEach(function(item) {
           const urlKey = norm(item.link || item.id || '');
@@ -82,7 +84,13 @@ function runNewsPipeline(){
       return;
     }
 
+    const candidateDeadline = Date.now() + 4 * 60 * 1000;
     for (let i = 0; i < Math.min(all.length, 10); i++) {
+      if (Date.now() >= candidateDeadline) {
+        log('RUN_TIME_BUDGET_REACHED','','','','','','','','',
+          'Stopped before the next candidate to keep the execution within a safe runtime budget.');
+        break;
+      }
       const item = all[i];
       try {
         const story = fetchPublisherArticle(item);
@@ -109,11 +117,27 @@ function runNewsPipeline(){
 
         // Podcast generation is intentionally disabled. No audio API call is made.
         const post = makePost(article, site, wpToken, imageId);
-        log('DRAFT_CREATED',story.ft,story.title,story.link,article.title,article.category,
-            post.ID || post.id || '',post.URL || post.link || '',imageId,
-            'WordPress draft created; manual editorial review required');
-        markSeen(item.key);
-        telegram(props, article, story, post);
+        // A WordPress draft now exists. Never continue to another candidate because
+        // a Sheet write, dedupe marker or Telegram notification failed afterwards.
+        try { markSeen(item.key); }
+        catch (seenErr) { Logger.log('DRAFT_DEDUPE_MARK_FAILED ' + String(seenErr.message || seenErr)); }
+        try {
+          log('DRAFT_CREATED',story.ft,story.title,story.link,article.title,article.category,
+              post.ID || post.id || '',post.URL || post.link || '',imageId,
+              'WordPress draft created; manual editorial review required');
+        } catch (logErr) {
+          Logger.log('DRAFT_LOG_ERROR ' + String(logErr.message || logErr));
+        }
+        try {
+          telegram(props, article, story, post);
+        } catch (notificationErr) {
+          const message = String(notificationErr.message || notificationErr).slice(0, 400);
+          Logger.log('TELEGRAM_SEND_EXCEPTION ' + message);
+          try {
+            log('TELEGRAM_ERROR',story.ft,story.title,story.link,article.title,article.category,
+                post.ID || post.id || '',post.URL || post.link || '',imageId,message);
+          } catch (_) {}
+        }
         return;
       } catch (itemErr) {
         log('ITEM_ERROR',item.ft,item.title,item.link,'','','','','',
@@ -151,28 +175,125 @@ function nextRun() {
     ScriptApp.newTrigger('runNewsPipeline').timeBased().after(C.mins * 60000).create();
   }
 }
+function feedRequest(url) {
+  return {
+    url: url,
+    method: 'get',
+    muteHttpExceptions: true,
+    followRedirects: true,
+    headers: { 'User-Agent': 'Agyan360-Newsroom/1.0 (+https://agyan360.wordpress.com)' }
+  };
+}
+
+// Fetch the fixed RSS source list in parallel. This avoids serially waiting on
+// 19 independent feeds; only transient HTTP 429/5xx responses get one retry.
+function fetchFeedsBatch(feedConfigs) {
+  const requests = feedConfigs.map(function(config) {
+    return feedRequest(config[1]);
+  });
+  let responses;
+  try {
+    responses = UrlFetchApp.fetchAll(requests);
+  } catch (batchError) {
+    // A single malformed/upstream feed can fail a whole fetchAll batch.
+    // Isolate that failure so healthy feeds still get a chance.
+    return feedConfigs.map(function(config) {
+      try {
+        return { config: config, items: feedWithRetry(config[1]), error: '' };
+      } catch (err) {
+        return { config: config, items: [], error: String(err.message || err) };
+      }
+    });
+  }
+
+  const results = new Array(feedConfigs.length);
+  const retryIndexes = [];
+  responses.forEach(function(response, index) {
+    const code = response.getResponseCode();
+    if (code === 429 || code >= 500) {
+      retryIndexes.push(index);
+      return;
+    }
+    try {
+      results[index] = {
+        config: feedConfigs[index],
+        items: parseFeedResponse(response, feedConfigs[index][1]),
+        error: ''
+      };
+    } catch (err) {
+      results[index] = {
+        config: feedConfigs[index],
+        items: [],
+        error: String(err.message || err)
+      };
+    }
+  });
+
+  if (retryIndexes.length) {
+    Utilities.sleep(750);
+    try {
+      const retries = UrlFetchApp.fetchAll(retryIndexes.map(function(index) {
+        return feedRequest(feedConfigs[index][1]);
+      }));
+      retries.forEach(function(response, retryPosition) {
+        const index = retryIndexes[retryPosition];
+        try {
+          results[index] = {
+            config: feedConfigs[index],
+            items: parseFeedResponse(response, feedConfigs[index][1]),
+            error: ''
+          };
+        } catch (err) {
+          results[index] = {
+            config: feedConfigs[index],
+            items: [],
+            error: String(err.message || err)
+          };
+        }
+      });
+    } catch (retryError) {
+      retryIndexes.forEach(function(index) {
+        results[index] = {
+          config: feedConfigs[index],
+          items: [],
+          error: 'RSS retry batch failed: ' + String(retryError.message || retryError)
+        };
+      });
+    }
+  }
+
+  return results.map(function(result, index) {
+    return result || {
+      config: feedConfigs[index],
+      items: [],
+      error: 'RSS response was not processed.'
+    };
+  });
+}
+
 function feedWithRetry(url) {
   let lastError;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       return feed(url);
     } catch (err) {
       lastError = err;
-      if (attempt < 3) Utilities.sleep(1000 * attempt * attempt);
+      if (attempt < 2) Utilities.sleep(750);
     }
   }
   throw lastError || new Error('RSS failed after retries: ' + url);
 }
-function feed(u) {
-  const r = UrlFetchApp.fetch(u, {
-    muteHttpExceptions: true,
-    followRedirects: true,
-    headers: { 'User-Agent': 'Agyan360-Newsroom/1.0 (+https://agyan360.wordpress.com)' }
-  });
-  if (r.getResponseCode() < 200 || r.getResponseCode() > 299) {
-    throw Error('RSS HTTP ' + r.getResponseCode() + ' for ' + u);
+
+function feed(url) {
+  return parseFeedResponse(UrlFetchApp.fetch(feedRequest(url)), url);
+}
+
+function parseFeedResponse(response, url) {
+  const code = response.getResponseCode();
+  if (code < 200 || code > 299) {
+    throw Error('RSS HTTP ' + code + ' for ' + url);
   }
-  const root = XmlService.parse(r.getContentText()).getRootElement();
+  const root = XmlService.parse(response.getContentText()).getRootElement();
   const items = [];
   const channel = root.getChild('channel');
   if (channel) {
@@ -692,6 +813,7 @@ function findUnsupportedNumericClaims_(article, item) {
   ].join(' ');
   const articleText = [
     article.title || '',
+    article.slug || '',
     article.meta_description || '',
     plainTextFromHtml(article.content_html || '')
   ].join(' ');
@@ -739,7 +861,50 @@ function check(article, item) {
   }
 }
 
-function makeImage(a,w){let p=PropertiesService.getScriptProperties(),api=(p.getProperty('AGYAN360_API_URL')||C.imageApi).replace(/\/$/,''),t=req(p,'AGYAN360_AUTOMATION_TOKEN'),r=UrlFetchApp.fetch(api+'/api/generate-image',{method:'post',contentType:'application/json',headers:{'X-AGYAN360-TOKEN':t},payload:JSON.stringify({prompt:a.image_prompt}),muteHttpExceptions:true});if(r.getResponseCode()!=200)throw Error('Image API '+r.getResponseCode()+': '+r.getContentText().slice(0,300));let d=JSON.parse(r.getContentText()),mime=d.mimeType||'image/png';if(!d.imageBase64)throw Error('No image data');let b=Utilities.newBlob(Utilities.base64Decode(d.imageBase64),mime,'agyan360-'+Date.now()+'.png'),u=UrlFetchApp.fetch(C.wp+encodeURIComponent(PropertiesService.getScriptProperties().getProperty('WP_SITE')||C.site)+'/media/new',{method:'post',headers:{Authorization:'Bearer '+w},payload:{'media[]':b},muteHttpExceptions:true});if(u.getResponseCode()<200||u.getResponseCode()>299)throw Error('WP media '+u.getResponseCode()+': '+u.getContentText().slice(0,300));let m=JSON.parse(u.getContentText()),z=(m.media&&m.media[0])||m,id=Number(z.ID||z.id);if(!id)throw Error('Missing WP media ID');return id;}
+function makeImage(article, token) {
+  const props = PropertiesService.getScriptProperties();
+  const api = (props.getProperty('AGYAN360_API_URL') || C.imageApi).replace(/\/$/, '');
+  const automationToken = req(props, 'AGYAN360_AUTOMATION_TOKEN');
+  const response = UrlFetchApp.fetch(api + '/api/generate-image', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'X-AGYAN360-TOKEN': automationToken },
+    payload: JSON.stringify({ prompt: article.image_prompt }),
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() !== 200) {
+    throw Error('Image API ' + response.getResponseCode() + ': ' +
+      response.getContentText().slice(0, 300));
+  }
+  const generated = JSON.parse(response.getContentText());
+  const mime = generated.mimeType || 'image/png';
+  if (!generated.imageBase64) throw Error('Image API returned no image data.');
+  const extension = mime === 'image/jpeg' ? 'jpg' : (mime === 'image/webp' ? 'webp' : 'png');
+  const blob = Utilities.newBlob(
+    Utilities.base64Decode(generated.imageBase64),
+    mime,
+    'agyan360-' + Date.now() + '.' + extension
+  );
+  const mediaResponse = UrlFetchApp.fetch(
+    C.wp + encodeURIComponent(props.getProperty('WP_SITE') || C.site) + '/media/new',
+    {
+      method: 'post',
+      headers: { Authorization: 'Bearer ' + token },
+      payload: { 'media[]': blob },
+      muteHttpExceptions: true
+    }
+  );
+  if (mediaResponse.getResponseCode() < 200 || mediaResponse.getResponseCode() > 299) {
+    throw Error('WordPress media upload ' + mediaResponse.getResponseCode() + ': ' +
+      mediaResponse.getContentText().slice(0, 300));
+  }
+  const mediaJson = JSON.parse(mediaResponse.getContentText());
+  const media = (mediaJson.media && mediaJson.media[0]) || mediaJson;
+  const mediaId = Number(media.ID || media.id);
+  if (!mediaId) throw Error('WordPress media response did not include a media ID.');
+  return mediaId;
+}
+
 // Podcast generation has been removed from the newsroom workflow by design.
 
 function makePost(article, site, token, imageId) {
@@ -766,13 +931,20 @@ function makePost(article, site, token, imageId) {
   }
   const data = JSON.parse(response.getContentText());
   if (data.error) throw Error(JSON.stringify(data.error));
+  if (!Number(data.ID || data.id)) {
+    throw Error('WordPress returned success without a post ID; verify the Posts dashboard before retrying this source.');
+  }
   return data;
 }
 
 function telegram(props, article, item, post) {
   const token = props.getProperty('TELEGRAM_BOT_TOKEN');
   const chatId = (props.getProperty('TELEGRAM_CHAT_ID') || '').trim();
-  if (!token || !chatId) return;
+  if (!token || !chatId) {
+    log('TELEGRAM_SKIPPED', '', '', '', article.title || '', article.category || '', '', '', '',
+      'TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured.');
+    return;
+  }
   if (chatId.toLowerCase() === 'agyan360_bot' || chatId.toLowerCase() === '@agyan360_bot' ||
       (!/^-?\d+$/.test(chatId) && !/^@[A-Za-z0-9_]{5,}$/.test(chatId))) {
     log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
