@@ -4,7 +4,7 @@ Google Apps Script newsroom automation with a small Node.js API on Render.
 
 ## Current pipeline
 
-RSS discovery → publisher article fetch → source extraction → Hindi draft generation → numeric/source consistency checks → optional featured image → WordPress **Draft** → Google Sheets log → Telegram notification.
+RSS discovery → publisher article fetch → source extraction → Hindi article generation → numeric/source consistency checks → optional featured image → WordPress **public post** → Google Sheets log → Telegram channel broadcast.
 
 - Current Apps Script entry point: `apps-script/Agyan360_Newsroom_Autopilot.gs`.
 - AI text provider order: Groq (`openai/gpt-oss-120b`) → Gemini (`gemini-3.8-flash`) → OpenRouter. A provider is skipped when its key is not configured.
@@ -13,8 +13,8 @@ RSS discovery → publisher article fetch → source extraction → Hindi draft 
 - The publisher article page is fetched. Article text is extracted from JSON-LD `articleBody` or article/main HTML. Source text shorter than 700 characters is rejected.
 - The AI prompt protects chronology, quotes, legal/official status, disputed claims and material outcomes. It must not invent facts or change the meaning of actions.
 - A conservative source-number check compares numbers in the generated title, slug, meta description and article body with numbers present in the publisher headline/date/article text. This is a consistency safeguard, not independent proof that the publisher's data is true.
-- Candidate processing has a runtime budget. WordPress post creation is draft-only. If a draft is created, a later Sheets/Telegram error cannot make the run continue to a second candidate.
-- Featured-image generation is optional. Render tries Gemini image generation and then OpenAI when configured. A draft can be created without a featured image because `imageRequired:false`.
+- Candidate processing has a runtime budget. A candidate is sent to WordPress with `status=publish` only after source extraction, editorial eligibility and output checks pass. The response must confirm `status=publish`; an uncertain response stops the candidate loop. Sheet or Telegram errors after a confirmed post cannot make the run publish a second candidate.
+- Featured-image generation is optional. Render tries Gemini image generation and then OpenAI when configured. A public post can be created without a featured image because `imageRequired:false`; image quota/provider availability remains a separate dependency.
 - Automatic scheduling is off by default. `startAutoRun()` enables the recurring 80-minute minimum-delay schedule; `stopAutoRun()` disables it and removes its trigger.
 
 ## Homepage editorial rules
@@ -23,7 +23,7 @@ RSS discovery → publisher article fetch → source extraction → Hindi draft 
 - The hero uses the most recent post by default. To promote a manually selected story, add one of these WordPress tags to a recent post: `editor-pick`, `editors-pick`, `editor-choice`, or `featured-story`. A recent WordPress sticky post is also eligible.
 - The update strip is labelled "ब्रेकिंग" only when at least one post has a `breaking-news`, `breaking`, or `urgent-news` tag. Otherwise it is labelled "ताज़ा अपडेट".
 - Categories are grouped into visible homepage topics; the original WordPress category still appears in the post itself.
-- Only published posts appear on the public homepage. Drafts remain private to WordPress editors.
+- Only published posts appear on the public homepage. Only published posts are returned by the public homepage; drafts and pending posts remain private to editors.
 - The homepage loads published posts from the public WordPress.com API in 60-post pages and fetches further pages as the reader requests them. Search uses WordPress's server-side `search` parameter across the archive rather than only filtering the currently displayed cards.
 - Topic grouping prioritizes Science, How-To, AI/Technology, Entertainment, Gaming, Reviews and general News. Unrecognized categories are labelled `अन्य`, not falsely labelled as News.
 - The public page is client-rendered; verify search-engine indexing and social previews separately.
@@ -38,7 +38,7 @@ RSS discovery → publisher article fetch → source extraction → Hindi draft 
 
 ## Required private configuration
 
-Apps Script Script Properties: `WP_ACCESS_TOKEN`, `WP_SITE`, optional `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `SHEET_ID` or `NEWS_LOG_SHEET_ID`, `AGYAN360_API_URL`, `AGYAN360_AUTOMATION_TOKEN`, and optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`.
+Apps Script Script Properties: `WP_ACCESS_TOKEN`, `WP_SITE`, optional `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `SHEET_ID` or `NEWS_LOG_SHEET_ID`, `AGYAN360_API_URL`, `AGYAN360_AUTOMATION_TOKEN`, and optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHANNEL_ID`. Set `TELEGRAM_CHANNEL_ID` to `@publicchannel` or a private channel ID beginning `-100`; the bot must be a channel admin with Post Messages permission. The old `TELEGRAM_CHAT_ID` is not used for public broadcast.
 
 Render environment: `GEMINI_API_KEY`, `GOOGLE_FACT_CHECK_API_KEY`, `AGYAN360_AUTOMATION_TOKEN`, optional `OPENAI_API_KEY`, `CORS_ORIGIN`, and WordPress OAuth variables when the OAuth callback is used.
 
@@ -46,8 +46,8 @@ Never put access tokens, API keys, OAuth secrets or Telegram bot tokens in GitHu
 
 ## One-time Apps Script import
 
-A GitHub commit does not sync a separate Apps Script project. Import the complete current Apps Script file once into the target Apps Script editor, replacing its old contents. Save it, run `stopAutoRun()` once to remove any old triggers, run `setup()`, `testWPToken()`, and then one manual `runNewsPipeline()`. Keep automatic scheduling off until the manual run is verified.
+A GitHub commit does not sync a separate Apps Script project. Import the complete current Apps Script file once into the target Apps Script editor, replacing its old contents. Save it, run `stopAutoRun()` once to remove any old triggers, run `setup()`, `testWPToken()`, `testTelegramToken()`, and `testTelegramBroadcast()` after configuring the channel. A manual `runNewsPipeline()` publishes one public post, not a draft. Keep automatic scheduling off until the live published post and channel broadcast have been verified.
 
 ## Verification boundary
 
-GitHub Actions checks Apps Script syntax and numeric safeguards, homepage/Fact Check inline JavaScript syntax, and local API HTTP routes. Those tests do not exercise the user's private Script Properties, live Google account permissions, real AI quotas, WordPress media/post creation, Google Sheets or Telegram. A passing CI run is not proof of a completed live newsroom run.
+GitHub Actions checks Apps Script syntax and numeric safeguards, homepage/Fact Check inline JavaScript syntax, and local API HTTP routes. Those tests do not exercise the user's private Script Properties, live Google account permissions, real AI quotas, WordPress media/post creation, Google Sheets or Telegram. A passing CI run is not proof of a completed live newsroom run. Automatic publication is enabled in the code: every accepted story is made public immediately after the configured checks. Those checks do not independently verify every fact, quote or implication; monitor published articles and maintain a rapid correction/removal process.
