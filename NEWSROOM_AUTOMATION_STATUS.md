@@ -18,7 +18,7 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 - Changed the WordPress token test to use the site's posts endpoint. The OAuth flow requests `posts media`, not the special `auth` scope required by `/me/`.
 - WordPress post status remains hardcoded to draft. The featured-image field is omitted when image upload failed.
 - Google Sheets supports `NEWS_LOG_SHEET_ID` and falls back to `SHEET_ID`.
-- RSS requests retry with exponential backoff. The YouTube creator feed can still report its own upstream HTTP errors; it is not eligible for article creation.
+- RSS requests retry with exponential backoff. The YouTube creator feed was removed from automated article input because a creator-video teaser is not sufficient evidence for a news article.
 - Podcast generation remains disabled; the legacy audio route returns HTTP 410.
 - Added a GitHub Actions workflow to parse the Apps Script source and check key invariants.
 
