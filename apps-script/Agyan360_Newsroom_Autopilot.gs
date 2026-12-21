@@ -464,8 +464,9 @@ function fetchPublisherArticle(item) {
       publisherArticleDate: extracted.date,
       publisherArticleText: extracted.text.slice(0, 16000)
     });
-    log('ARTICLE_CONTENT_READY', story.ft, story.title, googleNewsUrl, extracted.title || '',
-      '', '', publisherArticleUrl, '', 'Extracted ' + extracted.text.length + ' characters from publisher page.');
+    log('ARTICLE_CONTENT_READY', story.ft, story.title, publisherArticleUrl, extracted.title || '',
+      '', '', '', '', 'Google RSS URL: ' + googleNewsUrl +
+      '; extracted ' + extracted.text.length + ' characters from publisher page.');
     return story;
   } catch (err) {
     log('ARTICLE_FETCH_REJECT', item.ft, item.title, googleNewsUrl, '', '', '', '', '',
