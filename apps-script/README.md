@@ -52,7 +52,7 @@ Optional Telegram:
 - `TELEGRAM_BROADCAST_SENT`, `TELEGRAM_BROADCAST_SKIPPED`, `TELEGRAM_BROADCAST_ERROR`: public channel delivery state.
 - `IMAGE_GENERATED`: fresh AI image was generated and uploaded.
 - `IMAGE_GENERATION_FAILED`: fresh image provider failed; the gallery fallback is now being attempted.
-- `IMAGE_GALLERY_FALLBACK_USED`: relevant gallery media ID selected while excluding recent 18 IDs where possible.
+- `IMAGE_GALLERY_FALLBACK_USED`: relevant gallery media ID selected while excluding recent 25 IDs where possible.
 - `AI_GALLERY_SEEDED`: a unique topical image was generated and saved to WordPress Media Library.
 - `IMAGE_ERROR`: both fresh generation and gallery selection failed; image remains optional.
 - `DAILY_TARGET_REACHED`: 18 public posts already made today.
