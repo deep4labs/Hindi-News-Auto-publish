@@ -25,14 +25,38 @@ function runNewsPipeline(){
 
     C.feeds.forEach(function(feedConfig) {
       try {
-        feedWithRetry(feedConfig[1]).slice(0, 20).forEach(function(item) {
+        const items = feedWithRetry(feedConfig[1]).slice(0, 20);
+        const stats = { fetched: items.length, accepted: 0, duplicate: 0, blocked: 0, noUrl: 0, sourceRejected: 0 };
+        items.forEach(function(item) {
           const urlKey = norm(item.link || item.id || '');
           const titleKey = norm(item.title || '');
-          if (urlKey && !seen.has('url:' + urlKey) &&
-              !seen.has('title:' + titleKey) && !blocked(item.link) && isEligibleStory(item)) {
-            all.push(Object.assign({}, item, { ft: feedConfig[0], key: urlKey }));
+          if (!urlKey) {
+            stats.noUrl++;
+            return;
           }
+          if (seen.has('url:' + urlKey) || seen.has('title:' + titleKey)) {
+            stats.duplicate++;
+            return;
+          }
+          if (blocked(item.link)) {
+            stats.blocked++;
+            return;
+          }
+          const rejection = sourceEligibilityReason(item);
+          if (rejection) {
+            stats.sourceRejected++;
+            return;
+          }
+          all.push(Object.assign({}, item, { ft: feedConfig[0], key: urlKey }));
+          stats.accepted++;
         });
+        log('FEED_SCAN', feedConfig[0], '', '', '', '', '', '', '',
+          'Fetched=' + stats.fetched +
+          '; accepted=' + stats.accepted +
+          '; duplicate=' + stats.duplicate +
+          '; source_rejected=' + stats.sourceRejected +
+          '; blocked=' + stats.blocked +
+          '; missing_url=' + stats.noUrl);
       } catch (err) {
         log('FEED_ERROR', feedConfig[0], '', '', '', '', '', '', '', String(err.message || err));
       }
@@ -40,7 +64,7 @@ function runNewsPipeline(){
 
     all.sort(function(a,b) { return new Date(b.date || 0) - new Date(a.date || 0); });
     if (!all.length) {
-      log('NO_ITEMS','','','','','','','','','No new candidate passed duplicate and source-quality filters; review FEED_ERROR rows and publisher/RSS summary availability.');
+      log('NO_ITEMS','','','','','','','','','No candidates accepted. Review the FEED_SCAN rows immediately above for per-feed counts, and FEED_ERROR rows for fetch failures.');
       return;
     }
 
@@ -171,14 +195,23 @@ function feed(u) {
   return items.filter(function(x) { return x.title && (x.link || x.id); });
 }
 
-function isEligibleStory(item) {
+function sourceEligibilityReason(item) {
   const title = clean(item.title || '');
   const summary = clean(item.summary || '');
   const publisher = clean(item.author || '');
-  const publisherUrl = String(item.publisherUrl || item.link || '');
+  const publisherUrl = String(item.publisherUrl || '').trim();
+
+  if (title.length < 18) return 'headline too short';
+  if (summary.length < 140) return 'RSS summary too short (' + summary.length + '/140 chars)';
+  if (publisher.length < 2) return 'publisher name missing';
+
   const hostMatch = publisherUrl.match(/^https?:\/\/([^\/?#]+)/i);
-  if (!hostMatch) return false;
+  if (!hostMatch) return 'direct publisher URL missing';
   const host = hostMatch[1].toLowerCase().replace(/^www\./, '').split(':')[0];
+  if (host === 'news.google.com' || host.endsWith('.news.google.com')) {
+    return 'Google News aggregator URL supplied instead of publisher URL';
+  }
+
   const socialHosts = [
     'facebook.com', 'youtube.com', 'youtu.be', 'instagram.com',
     'tiktok.com', 'x.com', 'twitter.com', 'reddit.com', 'linkedin.com'
@@ -187,13 +220,13 @@ function isEligibleStory(item) {
     return host === domain || host.endsWith('.' + domain);
   });
   const socialPublisher = /(facebook|youtube|instagram|tiktok|reddit|linkedin|twitter)/i.test(publisher);
-  return title.length >= 18 &&
-    summary.length >= 260 &&
-    publisher.length >= 2 &&
-    publisherUrl.length > 10 &&
-    host !== 'news.google.com' &&
-    !isSocialHost &&
-    !socialPublisher;
+  if (isSocialHost || socialPublisher) return 'social media is not an article source';
+
+  return '';
+}
+
+function isEligibleStory(item) {
+  return sourceEligibilityReason(item) === '';
 }
 
 function makeArticle(x, groqKey) {
@@ -321,8 +354,9 @@ function check(article, item) {
   if (article.source_url !== item.link || !/^https?:\/\//i.test(article.source_url)) {
     throw Error('Article source URL does not match the RSS item.');
   }
-  if (clean(item.summary || '').length < 260 || !item.author || !item.publisherUrl) {
-    throw Error('Source evidence is too thin or publisher attribution is missing.');
+  const sourceProblem = sourceEligibilityReason(item);
+  if (sourceProblem) {
+    throw Error('Source evidence rejected: ' + sourceProblem);
   }
   if (article.content_html.length < 1200 || (article.content_html.match(/<p\b/gi) || []).length < 3) {
     throw Error('Article body is too short or lacks a useful paragraph structure.');
