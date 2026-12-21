@@ -42,7 +42,7 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 ## Known external dependencies / limitations
 
 - The prior image failure was a provider quota error: Gemini reported a Free Tier input-token limit of zero. That is not fixed by changing Apps Script code. The Render image endpoint already has an OpenAI fallback when `OPENAI_API_KEY` is configured; without available Gemini quota or an OpenAI fallback key, a draft can be created without a featured image.
-- The AI only receives the RSS title and summary. It does not fetch and read the full linked article. The new gate is intentionally conservative and may reject short but otherwise legitimate RSS stories.
+- The AI receives extracted publisher article text. A further editorial prompt update prioritizes accurate action verbs, faithful quote meaning, chronology, legal/official-status caveats, disputes, and material outcomes; it targets 350–550 Hindi words when the source supports that length. This is a prompt safeguard, not automated fact-by-fact verification.
 - A YouTube RSS HTTP 503 is an upstream feed failure, not an Apps Script syntax error.
 
 ## Not yet verified live
