@@ -32,7 +32,7 @@ jobs:
           assert.ok(source.includes('function stopAutoRun()'));
           assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
           assert.ok(source.includes('function isEligibleStory(item)'));
-          assert.ok(source.includes('summary.length >= 260'));
+          assert.ok(source.includes('summary.length < 140'));
           assert.ok(source.includes("status:'draft'"));
 
           console.log('Apps Script parses and newsroom safety checks passed.');
