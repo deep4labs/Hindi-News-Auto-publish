@@ -32,7 +32,12 @@ jobs:
           assert.ok(source.includes('function stopAutoRun()'));
           assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
           assert.ok(source.includes('function isEligibleStory(item)'));
-          assert.ok(source.includes('summary.length < 140'));
+          assert.ok(source.includes('function resolveGoogleNewsArticleUrl(url)'));
+          assert.ok(source.includes('function fetchPublisherArticle(item)'));
+          assert.ok(source.includes('publisherArticleText.length < 700'));
+          assert.ok(source.includes('ARTICLE_FETCH_REJECT'));
+          assert.ok(source.includes('EXTRACTED PUBLISHER ARTICLE TEXT'));
+          assert.ok(!source.includes('summary.length < 140'));
           assert.ok(source.includes("status:'draft'"));
 
           console.log('Apps Script parses and newsroom safety checks passed.');
