@@ -1002,7 +1002,7 @@ function makePost(article, site, token, imageId) {
 
 function testTelegramToken() {
   const token = credential_(PropertiesService.getScriptProperties(), 'TELEGRAM_BOT_TOKEN', 'Telegram bot');
-  if (!/^\\d+:[A-Za-z0-9_-]{10,}$/.test(token)) {
+  if (!/^\d+:[A-Za-z0-9_-]{10,}$/.test(token)) {
     throw new Error('TELEGRAM_BOT_TOKEN must be the raw BotFather token in numeric-id:secret format. Do not use the bot username, chat ID, API URL or ChatGPT connection token.');
   }
   if (/^https?:\/\//i.test(token) || token.indexOf(' ') !== -1 || token.toLowerCase().indexOf('bot') === 0) {
@@ -1034,7 +1034,7 @@ function telegram(props, article, item, post) {
     return;
   }
   const token = credential_(props, 'TELEGRAM_BOT_TOKEN', 'Telegram bot');
-  if (!/^\\d+:[A-Za-z0-9_-]{10,}$/.test(token)) {
+  if (!/^\d+:[A-Za-z0-9_-]{10,}$/.test(token)) {
     log('TELEGRAM_ERROR', '', '', '', '', '', '', '', '',
       'TELEGRAM_BOT_TOKEN format is invalid. Store the raw BotFather token, not a username, chat ID or API URL.');
     return;
@@ -1099,8 +1099,8 @@ function testWPToken() {
   const props = PropertiesService.getScriptProperties();
   const token = credential_(props, 'WP_ACCESS_TOKEN', 'WordPress');
   const site = String(props.getProperty('WP_SITE') || C.site).trim()
-    .replace(/^https?:\\/\\//i, '').replace(/\\/+$/, '');
-  if (!site || /[\\/?#\\s]/.test(site)) throw new Error('WP_SITE must be a WordPress.com site address such as agyan360.wordpress.com, without https:// or a path.');
+    .replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  if (!site || /[\/?#\s]/.test(site)) throw new Error('WP_SITE must be a WordPress.com site address such as agyan360.wordpress.com, without https:// or a path.');
   const response = UrlFetchApp.fetch(
     C.wp + encodeURIComponent(site) + '/posts?number=1',
     {
@@ -1128,12 +1128,12 @@ function testWPToken() {
 function req(p,k){let v=p.getProperty(k);if(!v)throw Error('Missing Script Property '+k);return v;}
 function credential_(p,k,label){
   let value = req(p,k).trim();
-  if (/^Bearer\\s+/i.test(value)) value = value.replace(/^Bearer\\s+/i, '').trim();
+  if (/^Bearer\s+/i.test(value)) value = value.replace(/^Bearer\s+/i, '').trim();
   if ((value.charAt(0) === '"' && value.charAt(value.length - 1) === '"') ||
       (value.charAt(0) === "'" && value.charAt(value.length - 1) === "'")) {
     value = value.slice(1, -1).trim();
   }
-  if (!value || /\\s/.test(value) || /^(https?:\\/\\/|<|\\{|\\[)/i.test(value) || /&(?:amp|lt|gt);/i.test(value)) {
+  if (!value || /\s/.test(value) || /^(https?:\/\/|<|\{|\[)/i.test(value) || /&(?:amp|lt|gt);/i.test(value)) {
     throw Error(label + ' credential is not in raw-token format. Remove URL/Bearer prefix, quotes, HTML entities and internal whitespace.');
   }
   return value;
