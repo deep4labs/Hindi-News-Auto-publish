@@ -317,7 +317,7 @@ button{cursor:pointer}
 <script>
 "use strict";
 const API="https://public-api.wordpress.com/rest/v1.1/sites/agyan360.wordpress.com/posts/?number=60&order_by=date&order=DESC&pretty=1";
-const state={posts:[],topic:"all",query:"",visible:12,loading:false,loadingMore:false,hasMore:true};
+const state={posts:[],searchPosts:[],topic:"all",query:"",visible:12,loading:false,loadingMore:false,loadingSearch:false,hasMore:true,searchHasMore:false};
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const slugify=value=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -397,11 +397,8 @@ function miniStory(post){
   '<time datetime="'+esc(post.date||"")+'">'+esc(dateLabel(post.date))+'</time></div></article>';
 }
 function filteredPosts(){
- return state.posts.filter(post=>{
-  const categoryOk=state.topic==="all"||groupOf(post)===state.topic;
-  const searchable=(toText(post.title)+" "+toText(post.excerpt)+" "+categoriesOf(post).map(x=>x.name).join(" ")).toLowerCase();
-  return categoryOk&&searchable.includes(state.query);
- });
+ const source=state.query?state.searchPosts:state.posts;
+ return source.filter(post=>state.topic==="all"||groupOf(post)===state.topic);
 }
 function renderUpdates(posts){
  const breaking=posts.filter(isBreaking).slice(0,5);
@@ -450,12 +447,14 @@ function renderGrid(){
  }
  const display=all.filter(post=>!idsToHide.has(String(post.ID)));
  const visible=display.slice(0,state.visible);
- $("#resultCount").textContent=display.length+" खबरें";
- $("#newsGrid").innerHTML=visible.length?visible.map(storyCard).join(""):'<div class="empty-state">इस विषय में अभी कोई खबर उपलब्ध नहीं है। दूसरा विषय चुनें या खोज बदलें।</div>';
+ const moreAvailable=state.query?state.searchHasMore:state.hasMore;
+ $("#resultCount").textContent=state.loadingSearch?"खोज जारी…":display.length+" खबरें";
+ const emptyMessage=state.loadingSearch?"आपकी खबरें खोजी जा रही हैं…":"इस विषय में अभी कोई खबर उपलब्ध नहीं है। दूसरा विषय चुनें या खोज बदलें।";
+ $("#newsGrid").innerHTML=visible.length?visible.map(storyCard).join():'<div class="empty-state">'+emptyMessage+'</div>';
  attachImageFallbacks($("#newsGrid"));
- $("#loadMore").hidden=display.length<=state.visible&&!state.hasMore;
- $("#loadMore").disabled=state.loadingMore;
- $("#loadMore").textContent=state.loadingMore?"खबरें लाई जा रही हैं…":(display.length>state.visible?"और खबरें देखें ("+Math.min(state.visible,display.length)+" / "+display.length+")":(state.hasMore?"और खबरें लोड करें":"सभी खबरें दिखाई जा चुकी हैं"));
+ $("#loadMore").hidden=display.length<=state.visible&&!moreAvailable;
+ $("#loadMore").disabled=state.loadingMore||state.loadingSearch;
+ $("#loadMore").textContent=state.loadingMore||state.loadingSearch?"खबरें लाई जा रही हैं…":(display.length>state.visible?"और खबरें देखें ("+Math.min(state.visible,display.length)+" / "+display.length+")":(moreAvailable?"और खबरें लोड करें":"सभी खबरें दिखाई जा चुकी हैं"));
 }
 function render(){
  const all=state.posts;
@@ -507,15 +506,42 @@ document.querySelectorAll("[data-nav-topic]").forEach(link=>{
   render();
  });
 });
+async function searchStories(query){
+ state.query=query.trim();
+ state.searchPosts=[];
+ state.searchHasMore=false;
+ state.topic="all";
+ state.visible=12;
+ $("#filters").querySelectorAll("[data-topic]").forEach(item=>item.setAttribute("aria-pressed",String(item.dataset.topic==="all")));
+ if(!state.query){state.loadingSearch=false;render();return}
+ state.loadingSearch=true;
+ render();
+ try{
+  const url=API+"&search="+encodeURIComponent(state.query)+"&_refresh="+Date.now();
+  const response=await fetch(url,{cache:"no-store",credentials:"omit"});
+  if(!response.ok)throw new Error("WordPress search HTTP "+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.posts))throw new Error("WordPress search का data format सही नहीं है।");
+  state.searchPosts=data.posts.filter(post=>post&&post.ID&&post.title&&post.URL&&safeUrl(post.URL)!=="#")
+   .sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  state.searchHasMore=Number.isFinite(Number(data.found))?state.searchPosts.length<Number(data.found):data.posts.length>=60;
+  $("#feedStatus").textContent=(Number(data.found)||state.searchPosts.length)+" खोज परिणाम";
+ }catch(error){
+  $("#feedStatus").textContent="खोज पूरी नहीं हुई: "+error.message;
+  state.searchPosts=[];
+  state.searchHasMore=false;
+ }finally{
+  state.loadingSearch=false;
+  render();
+ }
+}
 $("#searchForm").addEventListener("submit",event=>{
  event.preventDefault();
- state.query=$("#searchInput").value.trim().toLowerCase();
- state.visible=12;
- render();
+ searchStories($("#searchInput").value);
  $("#latest").scrollIntoView({behavior:"smooth",block:"start"});
 });
 async function loadMoreStories(){
- if(state.loadingMore)return;
+ if(state.loadingMore||state.loadingSearch)return;
  const current=filteredPosts();
  const alreadyVisible=current.filter(post=>{
   if(state.topic!=="all"||state.query)return true;
@@ -528,26 +554,36 @@ async function loadMoreStories(){
   renderGrid();
   return;
  }
- if(!state.hasMore)return;
+ const moreAvailable=state.query?state.searchHasMore:state.hasMore;
+ if(!moreAvailable)return;
  state.loadingMore=true;
  renderGrid();
  try{
-  const url=API+"&offset="+encodeURIComponent(state.posts.length)+"&_refresh="+Date.now();
+  const currentSource=state.query?state.searchPosts:state.posts;
+  const extraQuery=state.query?"&search="+encodeURIComponent(state.query):"";
+  const url=API+"&offset="+encodeURIComponent(currentSource.length)+extraQuery+"&_refresh="+Date.now();
   const response=await fetch(url,{cache:"no-store",credentials:"omit"});
   if(!response.ok)throw new Error("WordPress feed HTTP "+response.status);
   const data=await response.json();
   if(!Array.isArray(data.posts))throw new Error("WordPress feed का अगला page सही format में नहीं है।");
-  const known=new Set(state.posts.map(post=>String(post.ID)));
+  const known=new Set(currentSource.map(post=>String(post.ID)));
   const next=data.posts.filter(post=>post&&post.ID&&!known.has(String(post.ID))&&post.title&&post.URL&&safeUrl(post.URL)!=="#");
-  state.posts=state.posts.concat(next).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
-  state.hasMore=Number.isFinite(Number(data.found))?state.posts.length<Number(data.found):data.posts.length>=60;
-  if(!next.length)state.hasMore=false;
+  if(state.query){
+   state.searchPosts=state.searchPosts.concat(next).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+   state.searchHasMore=Number.isFinite(Number(data.found))?state.searchPosts.length<Number(data.found):data.posts.length>=60;
+   if(!next.length)state.searchHasMore=false;
+  }else{
+   state.posts=state.posts.concat(next).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+   state.hasMore=Number.isFinite(Number(data.found))?state.posts.length<Number(data.found):data.posts.length>=60;
+   if(!next.length)state.hasMore=false;
+  }
  }catch(error){
   $("#feedStatus").textContent="अगली खबरें लोड नहीं हुईं: "+error.message;
  }finally{
   state.loadingMore=false;
   render();
-  if(state.posts.length>state.visible){state.visible+=12;renderGrid()}
+  const source=state.query?state.searchPosts:state.posts;
+  if(source.length>state.visible){state.visible+=12;renderGrid()}
  }
 }
 $("#loadMore").addEventListener("click",loadMoreStories);
