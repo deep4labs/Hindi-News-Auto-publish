@@ -366,6 +366,8 @@ jobs:
           assert.ok(source.includes("350–550 हिंदी शब्दों"));
           assert.ok(source.includes("temperature: 0.1"));
           assert.ok(source.includes("status:'publish'"));
+          assert.ok(source.includes('imageRequired:true'), 'new public posts must not publish without featured images');
+          assert.ok(source.includes('function repairMissingFeaturedImages(maxImages)'), 'existing text-only posts need a controlled image repair path');
           assert.ok(source.includes('function telegramBroadcast('));
           assert.ok(source.includes('function testTelegramBroadcast()'));
           assert.ok(source.includes('TELEGRAM_CHANNEL_ID'));
