@@ -46,3 +46,28 @@ Image/video analysis extracts the claims explicitly present in the media. It doe
 
 POST /api/generate-image
 Protected with the X-AGYAN360-TOKEN header. JSON body: { "prompt": "..." }. Returns a base64 image and MIME type. It tries Gemini image generation first, then OpenAI if configured. This endpoint is intended for the trusted Apps Script workflow, not direct browser use.\n\nPOST /api/generate-audio\nProtected with the X-AGYAN360-TOKEN header. JSON body: `{ "text": "Podcast narration" }`. Returns MP3 audio as base64. Uses Google Cloud Text-to-Speech with a Hindi voice; long narration is split into safe-size chunks and combined. Apps Script uploads the MP3 to WordPress and embeds a player in the article draft. The voice is synthetic and should be disclosed as AI-generated.
+
+
+## WordPress.com OAuth callback for the newsroom
+
+The Render API also hosts the server-side WordPress.com OAuth 2.0 Authorization Code callback. This implementation uses the existing native Node HTTP server (not Express).
+
+Before using it, register this exact Redirect URI in the WordPress.com Developer Console:
+
+`https://agyan360-factcheck-api.onrender.com/auth/wp/callback`
+
+Set these Render environment variables:
+
+- `WP_CLIENT_ID`: WordPress.com application client ID.
+- `WP_CLIENT_SECRET`: newly rotated WordPress.com client secret. Never commit it or paste it into chat.
+- `WP_REDIRECT_URI`: the exact callback URI above, character-for-character.
+- `WP_OAUTH_STATE_SECRET`: a new random secret of at least 32 bytes, used to sign and validate OAuth state.
+- `WP_SITE_SLUG`: `agyan360.wordpress.com`.
+
+Open `https://agyan360-factcheck-api.onrender.com/auth/wp/start`, approve the requested `posts media` permissions, and copy the one-time token shown by the callback page directly into Apps Script Script Properties as `WP_ACCESS_TOKEN`. The callback does not log or persist the access token on Render. The callback response is marked no-store.
+
+The Apps Script `testWPToken()` function validates the token using the WordPress.com `/rest/v1.1/me/` endpoint before the newsroom pipeline is run.
+
+## Podcast status
+
+Podcast generation is disabled and removed from the newsroom Apps Script path. The old `/api/generate-audio` endpoint returns HTTP 410. No Google Cloud Text-to-Speech credentials or billing are required for the newsroom pipeline.
