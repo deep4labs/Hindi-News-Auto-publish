@@ -319,6 +319,158 @@ function resolveGoogleNewsArticleUrl(url) {
   throw Error('Google News did not return the original publisher URL.');
 }
 
+function decodeHtmlText(value) {
+  return String(value || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, function(_, hex) {
+      return String.fromCodePoint(parseInt(hex, 16));
+    })
+    .replace(/&#(\d+);/g, function(_, number) {
+      return String.fromCodePoint(Number(number));
+    })
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&');
+}
+
+function plainTextFromHtml(value) {
+  return decodeHtmlText(String(value || '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|section|article)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' '))
+    .replace(/[ \t\r\f]+/g, ' ')
+    .replace(/\n\s+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function collectArticleJsonLd(node, best) {
+  if (!node) return;
+  if (Array.isArray(node)) {
+    node.forEach(function(child) { collectArticleJsonLd(child, best); });
+    return;
+  }
+  if (typeof node !== 'object') return;
+
+  if (typeof node.articleBody === 'string') {
+    const bodyText = plainTextFromHtml(node.articleBody);
+    if (bodyText.length > best.text.length) {
+      best.text = bodyText;
+      best.title = String(node.headline || node.name || best.title || '');
+      best.date = String(node.datePublished || node.dateCreated || best.date || '');
+      if (node.author) {
+        if (typeof node.author === 'string') best.byline = node.author;
+        else if (Array.isArray(node.author)) {
+          best.byline = node.author.map(function(author) {
+            return typeof author === 'string' ? author : (author.name || '');
+          }).filter(Boolean).join(', ');
+        } else best.byline = node.author.name || best.byline || '';
+      }
+    }
+  }
+  Object.keys(node).forEach(function(key) {
+    if (key !== 'articleBody' && node[key] && typeof node[key] === 'object') {
+      collectArticleJsonLd(node[key], best);
+    }
+  });
+}
+
+function extractPublisherArticle(html) {
+  const best = { text: '', title: '', byline: '', date: '' };
+  const scripts = html.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || [];
+  scripts.forEach(function(script) {
+    const openingEnd = script.indexOf('>');
+    const closingStart = script.toLowerCase().lastIndexOf('</script>');
+    if (openingEnd < 0 || closingStart < 0) return;
+    const body = script.slice(openingEnd + 1, closingStart).trim();
+    try {
+      collectArticleJsonLd(JSON.parse(body), best);
+    } catch (_) {}
+  });
+
+  if (best.text.length < 700) {
+    const articleMatch = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/i);
+    const mainMatch = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/i);
+    const candidate = plainTextFromHtml(
+      articleMatch ? articleMatch[0] : (mainMatch ? mainMatch[0] : '')
+    );
+    if (candidate.length > best.text.length) best.text = candidate;
+  }
+
+  if (!best.title) {
+    const ogTitle = html.match(/<meta\b[^>]*(?:property|name)=["']og:title["'][^>]*content=["']([^"']+)["'][^>]*>/i);
+    const pageTitle = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const titleMatch = ogTitle || pageTitle;
+    if (titleMatch) best.title = plainTextFromHtml(titleMatch[1]);
+  }
+  return best;
+}
+
+function publisherHost(url) {
+  const match = String(url || '').match(/^https?:\/\/([^\/?#]+)/i);
+  return match ? match[1].toLowerCase().replace(/^www\./, '').split(':')[0] : '';
+}
+
+function fetchPublisherArticle(item) {
+  const googleNewsUrl = item.link;
+  try {
+    const publisherArticleUrl = resolveGoogleNewsArticleUrl(googleNewsUrl);
+    const host = publisherHost(publisherArticleUrl);
+    if (!host) throw Error('Resolved publisher URL is invalid.');
+    const blockedHosts = [
+      'facebook.com', 'youtube.com', 'youtu.be', 'instagram.com',
+      'tiktok.com', 'x.com', 'twitter.com', 'reddit.com', 'linkedin.com'
+    ];
+    if (blockedHosts.some(function(domain) { return host === domain || host.endsWith('.' + domain); })) {
+      throw Error('Resolved destination is a social-media page, not a publisher article.');
+    }
+
+    const response = UrlFetchApp.fetch(publisherArticleUrl, {
+      method: 'get',
+      followRedirects: true,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; Agyan360-Newsroom/1.0)',
+        'Accept-Language': 'en-IN,en;q=0.9'
+      },
+      muteHttpExceptions: true,
+      timeoutSeconds: 30
+    });
+    if (response.getResponseCode() < 200 || response.getResponseCode() > 299) {
+      throw Error('Publisher page HTTP ' + response.getResponseCode());
+    }
+    const html = response.getContentText();
+    if (!/<html\b|<article\b|<main\b/i.test(html)) {
+      throw Error('Publisher URL did not return an HTML article page.');
+    }
+    const extracted = extractPublisherArticle(html);
+    if (!extracted.text || extracted.text.length < 700) {
+      throw Error('Publisher page text too short (' + (extracted.text || '').length + '/700 chars). May be paywalled, blocked, or RSS-only.');
+    }
+
+    const story = Object.assign({}, item, {
+      googleNewsUrl: googleNewsUrl,
+      link: publisherArticleUrl,
+      publisherArticleUrl: publisherArticleUrl,
+      publisherArticleTitle: extracted.title,
+      publisherArticleByline: extracted.byline,
+      publisherArticleDate: extracted.date,
+      publisherArticleText: extracted.text.slice(0, 16000)
+    });
+    log('ARTICLE_CONTENT_READY', story.ft, story.title, googleNewsUrl, extracted.title || '',
+      '', '', publisherArticleUrl, '', 'Extracted ' + extracted.text.length + ' characters from publisher page.');
+    return story;
+  } catch (err) {
+    log('ARTICLE_FETCH_REJECT', item.ft, item.title, googleNewsUrl, '', '', '', '', '',
+      String(err.message || err).slice(0, 500));
+    return null;
+  }
+}
+
 function makeArticle(x, groqKey) {
   const prompt = [
     'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम editor हैं। उपलब्ध RSS सामग्री के आधार पर मौलिक, तथ्यपरक हिंदी रिपोर्ट या उपयोगी explainer लिखें।',
