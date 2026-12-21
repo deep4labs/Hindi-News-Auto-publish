@@ -87,7 +87,9 @@ async function readMediaClaims(body, kind) {
   let allowed = ["image/jpeg", "image/png", "image/webp"];
   if (kind === "video") allowed = ["video/mp4", "video/quicktime", "video/webm"];
   if (allowed.indexOf(body.mimeType) < 0) throw Object.assign(new Error("Unsupported media format."), { status: 415 });
-  const instruction = "Extract only factual claims explicitly visible or spoken in this media. Do not infer context, identify people or decide truth. Return only JSON { claims: [claim] } with up to three checkable claims.";
+  const context = String(body.context || "").trim().slice(0, 500);
+  const instruction = "Extract only factual claims explicitly visible or spoken in this media. Do not infer context, identify people or decide truth. Return only JSON { claims: [claim] } with up to three checkable claims." +
+    (context ? "\\nUser-provided context for disambiguation only; it is not evidence and must not be turned into a claim: " + context : "");
   const data = await gemini("gemini-3.8-flash", [
     { inlineData: { mimeType: body.mimeType, data: bytes.toString("base64") } },
     { text: instruction }
@@ -129,7 +131,8 @@ async function factCheck(body) {
   if (kind === "text" || kind === "url") {
     const claim = String(body.claim || "").trim();
     if (claim.length < 8) throw Object.assign(new Error("कम-से-कम 8 अक्षरों का दावा लिखें। URL के साथ दावा भी लिखें।"), { status: 400 });
-    if (kind === "url" && sourceUrl) {
+    if (kind === "url") {
+      if (!sourceUrl) throw Object.assign(new Error("Social Post या Webpage का URL दर्ज करें।"), { status: 400 });
       let parsed;
       try { parsed = new URL(sourceUrl); } catch (_) { throw Object.assign(new Error("Valid URL दर्ज करें।"), { status: 400 }); }
       if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw Object.assign(new Error("केवल HTTP/HTTPS URL स्वीकार है।"), { status: 400 });
@@ -302,8 +305,14 @@ const app = http.createServer(async function (req, res) {
   const url = new URL(req.url, "http://localhost");
   if (req.method === "GET" && url.pathname === "/auth/wp/start") return startWordPressOAuth(res);
   if (req.method === "GET" && url.pathname === "/auth/wp/callback") {
-    try { return await finishWordPressOAuth(url, res); }
-    catch (_) { return oauthPage(res, 502, "<h2>OAuth callback failed</h2><p>Check Render service logs for a non-secret error reference.</p>"); }
+    try {
+      return await finishWordPressOAuth(url, res);
+    } catch (err) {
+      // Log only a short error message; never log the OAuth code, access token or client secret.
+      console.error("WORDPRESS_OAUTH_CALLBACK_FAILED", err && err.name ? err.name : "Error",
+        String(err && err.message || "Unknown OAuth callback error").slice(0, 200));
+      return oauthPage(res, 502, "<h2>OAuth callback failed</h2><p>Check Render service logs for the non-secret error reference.</p>");
+    }
   }
   if (req.method === "POST" && url.pathname === "/api/generate-audio") {
     return reply(res, 410, { error: "Podcast generation is disabled for Agyan360 Newsroom." });
@@ -312,7 +321,15 @@ const app = http.createServer(async function (req, res) {
     return reply(res, 200, {
       ok: true,
       service: "agyan360-fact-check-api",
-      configured: { gemini: Boolean(GEMINI_KEY), googleFactCheck: Boolean(FACTCHECK_KEY), imageAutomationToken: Boolean(IMAGE_TOKEN), openaiImage: Boolean(OPENAI_KEY), googleTts: false },
+      configured: {
+        gemini: Boolean(GEMINI_KEY),
+        googleFactCheck: Boolean(FACTCHECK_KEY),
+        imageAutomationToken: Boolean(IMAGE_TOKEN),
+        openaiImage: Boolean(OPENAI_KEY),
+        wordpressOAuth: Boolean(process.env.WP_CLIENT_ID && process.env.WP_CLIENT_SECRET &&
+          process.env.WP_REDIRECT_URI && process.env.WP_OAUTH_STATE_SECRET && process.env.WP_SITE_SLUG),
+        googleTts: false
+      },
       capabilities: {
         textFactCheck: Boolean(FACTCHECK_KEY),
         urlFactCheck: Boolean(FACTCHECK_KEY),
