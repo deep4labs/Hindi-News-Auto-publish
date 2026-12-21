@@ -233,6 +233,36 @@ jobs:
               item
             );
             if (goodNumbers.length) throw new Error('Supported source numbers were incorrectly rejected.');
+
+            const evidence = {
+              title: 'A sufficiently long publisher test headline',
+              link: 'https://publisher.example/story',
+              publisherUrl: 'https://publisher.example/story',
+              author: 'Publisher Example',
+              publisherArticleText: 'Publisher article evidence with sufficient detail for validating the generated Hindi draft. '.repeat(12),
+              publisherArticleTitle: 'Test publisher article',
+              publisherArticleDate: ''
+            };
+            const safeArticle = {
+              title: 'A factual technology report',
+              slug: 'factual-technology-report',
+              category: 'Technology',
+              content_html: '<p>' + 'Publisher-grounded report text. '.repeat(24) + '</p><p>' +
+                'Additional context retained from the original source. '.repeat(12) + '</p><p>' +
+                'The report closes with the source reference. '.repeat(8) +
+                '<a href="https://publisher.example/story" rel="nofollow noopener">Publisher source</a></p>',
+              meta_description: 'A factual summary of the technology report.',
+              source_url: 'https://publisher.example/story',
+              image_prompt: 'A 16:9 editorial illustration about the reported technology development.'
+            };
+            check(safeArticle, evidence);
+            let unsafeHtmlRejected = false;
+            try {
+              check({...safeArticle, content_html: safeArticle.content_html.replace('<p>', '<p><svg><text>unsafe</text></svg>')}, evidence);
+            } catch (error) {
+              unsafeHtmlRejected = String(error).includes('Unsupported HTML element');
+            }
+            if (!unsafeHtmlRejected) throw new Error('Unsafe SVG markup was not rejected.');
           `, {});
           assert.ok(source.includes('Object.keys(props).forEach'));
           assert.ok(!source.includes('getProperties().forEach'));
@@ -244,6 +274,7 @@ jobs:
           assert.ok(source.includes('function testTelegramToken()'));
           assert.ok(source.includes("setProperty('AUTO_RUN_ENABLED', 'false')"));
           assert.ok(source.includes('function isEligibleStory(item)'));
+          assert.ok(source.includes('const allowedTags = new Set'));
           assert.ok(source.includes('function resolveGoogleNewsArticleUrl(url)'));
           assert.ok(source.includes('TECH_DIRECT_ARSTECH'));
           assert.ok(source.includes('ENTERTAINMENT_VARIETY'));
