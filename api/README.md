@@ -43,7 +43,7 @@ Register the redirect URI exactly as above in the WordPress.com Developer Consol
 
 `https://agyan360-factcheck-api.onrender.com/auth/wp/start`
 
-Approve the requested `posts media` permissions. The callback displays the access token once over HTTPS; copy it privately into Apps Script Script Properties as `WP_ACCESS_TOKEN`. Never place the token in GitHub, logs or chat.
+Approve the requested `posts media taxonomy` permissions. The callback verifies that all three scopes were granted and performs a read-only request against the selected site's posts endpoint before displaying the token. The callback displays the access token once over HTTPS; copy it privately into Apps Script Script Properties as `WP_ACCESS_TOKEN`. Set `WP_SITE` to `agyan360.wordpress.com`. A ChatGPT/WordPress connector consent token, Client ID, Client Secret or authorization code is not the `WP_ACCESS_TOKEN` required by this Apps Script. Never place the token in GitHub, logs or chat.
 
 The Apps Script `testWPToken()` function checks the site's authenticated `/rest/v1.1/sites/{site}/posts?number=1` endpoint using the `posts` scope. It does not create a post. Do not use `/me/` for this test because the token is not requested with the separate `auth` scope.
 
