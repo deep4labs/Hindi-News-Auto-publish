@@ -1,32 +1,52 @@
-# Agyan360 AI News Autopilot — Apps Script
+# Agyan360 Newsroom — Google Apps Script
 
-This is a **Google Apps Script implementation**, not an n8n workflow. It uses Google News RSS searches about AI and Vaibhav Sisinty's public YouTube channel RSS as topic leads, Groq to draft original Hindi AI explainers, WordPress.com to save them as **Drafts**, a Google Sheet for run/deduplication logs, and optional Telegram draft alerts.
+This is the current Apps Script runtime for the Agyan360 multi-topic Hindi newsroom. It does not require n8n.
 
-## What it does
-- Re-schedules itself approximately every 80 minutes (target cadence ≈18 runs/day; Apps Script trigger timing can drift).
-- Reads two public RSS feeds and chooses a fresh item.
-- Uses Groq model `openai/gpt-oss-120b` to produce a structured, original Hindi AI-focused article.
-- Rejects unrelated/general hard-news topics and restricts category to AI Tools, AI How-To, AI Hacks, AI Success Stories, AI Updates, AI Careers, AI Automation, AI Business.
-- Saves WordPress posts as **draft**, not public posts.
-- Logs source/article/status/post ID in the `AI News Log` sheet and avoids repeating URLs already drafted.
-- Sends Telegram notification only if bot token and chat ID are set.
+## Current source
 
-## Setup (one-time)
-1. Open Google Apps Script, create/open the project that should run this automation.
-2. Copy the contents of `Agyan360_AI_News_Autopilot.gs` into its editor and save.
-3. In **Project Settings → Script Properties**, add:
-   - `GROQ_API_KEY` — your Groq API key
-   - `WP_ACCESS_TOKEN` — WordPress.com OAuth access token with permission to create posts on `agyan360.wordpress.com`
-   - `WP_SITE` — `agyan360.wordpress.com`
-   - `SHEET_ID` — target Google Sheet ID (optional if the script is bound to that Sheet)
-   - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` — optional; bot must be able to message the channel/group
-4. Run `setup()` once and approve Google permissions.
-5. Run `runNewsPipeline()` manually once. Check the `AI News Log` tab and WordPress Drafts.
-6. If the test succeeds, the script creates a one-shot trigger and reschedules itself after each run.
+Use only `Agyan360_Newsroom_Autopilot.gs` for the current workflow. `Agyan360_AI_News_Autopilot.gs` is an older legacy script and is not the production entry point.
 
-## Important safety and accuracy notes
-- Draft-only is intentional. Review the article, factual claims, category, and source before publishing.
-- RSS provides headline/summary/link, not full article or video transcript. The AI must not claim it read/watched the full source.
-- Public RSS items are discovery leads; this script generates new writing and links/credits the source. Do not republish source text or transcript without permission.
-- The 80-minute cadence is a target, not a guarantee of 18 publishable articles/day. Feed volume, duplicates, model rejection, quota and API errors can reduce output.
-- Test WordPress OAuth permissions and category mapping in your actual WordPress site. This source file has been committed to GitHub, but it has **not** been installed into your Apps Script project, authorized, triggered, or run end-to-end by this commit.
+## Pipeline
+
+RSS feeds → publisher article page → article text extraction → Hindi article via Groq/Gemini/OpenRouter → source-number consistency check → optional Render image generation → WordPress Draft → Google Sheets → Telegram.
+
+WordPress status is hardcoded to `draft`. The code does not auto-publish. The automation schedule is disabled by default.
+
+## Script Properties
+
+Required:
+- `WP_ACCESS_TOKEN`: WordPress.com token with `posts` and `media` permissions.
+- `WP_SITE`: `agyan360.wordpress.com`.
+- `AGYAN360_API_URL`: `https://agyan360-factcheck-api.onrender.com`.
+- `AGYAN360_AUTOMATION_TOKEN`: same secret configured on the Render API service.
+- `SHEET_ID` or `NEWS_LOG_SHEET_ID`: target Google Sheet ID, unless the Apps Script project is bound to the sheet.
+
+At least one text provider key:
+- `GROQ_API_KEY`
+- `GEMINI_API_KEY`
+- `OPENROUTER_API_KEY` plus optional `OPENROUTER_MODEL`
+
+Optional Telegram:
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`: numeric user/group ID or an `@channel` username. It is not the bot username.
+
+## One-time install / safe first run
+
+1. Open the current source file in GitHub and copy the complete Raw file into the target Apps Script editor, replacing the editor contents once.
+2. Save.
+3. Run `stopAutoRun()` once. This sets `AUTO_RUN_ENABLED=false` and removes old pipeline triggers.
+4. Run `setup()` once.
+5. Run `testWPToken()` (read-only: checks the site's posts endpoint; it does not create a post).
+6. Run `runNewsPipeline()` once manually.
+7. Check the `Newsroom Log` sheet and WordPress Drafts.
+8. Only after a successful manual run, run `startAutoRun()` to enable the recurring schedule.
+
+## Logs and safety
+
+- `FEED_SCAN`: per-feed item/duplicate/rejection counts.
+- `ARTICLE_CONTENT_READY` / `ARTICLE_FETCH_REJECT`: publisher article extraction result.
+- `FACT_CHECK_REJECT`: generated numbers not found in publisher evidence.
+- `DRAFT_CREATED`: WordPress returned a post ID and draft creation was recorded.
+- `IMAGE_ERROR`, `TELEGRAM_ERROR`, `TELEGRAM_SKIPPED`: optional media/notification state.
+
+The numeric guard is conservative consistency checking, not independent fact verification. Manual editorial review remains necessary. Keep all tokens in Script Properties, never in source code or GitHub.
