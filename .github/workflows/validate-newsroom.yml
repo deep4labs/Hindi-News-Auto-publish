@@ -41,6 +41,9 @@ jobs:
           assert.ok(homepage.includes('--muted:#5b6876'), 'muted text must remain legible on the paper background');
           assert.ok(homepage.includes('async function loadMoreStories()'), 'homepage must fetch later WordPress pages');
           assert.ok(homepage.includes('function searchStories(query)'), 'homepage search must query the WordPress archive');
+          assert.ok(homepage.includes('data-topic="news"'), 'general News topic must be available separately');
+          assert.ok(homepage.includes('news:"News",other:"अन्य"'), 'unknown topics must not be mislabeled as News');
+          assert.ok(homepage.indexOf('if(names.some(x=>/science/.test(x)))') < homepage.indexOf('if(names.some(x=>/how-to|tutorial|hack|comparison|explainer|guide/.test(x)))'), 'Science & Explainers must not be classified as How-To');
           assert.ok(homepage.includes('&search='), 'homepage search must use the WordPress search parameter');
           assert.ok(homepage.includes('aria-label="मुख्य नेविगेशन"'));
           assert.ok(homepage.includes('function attachImageFallbacks(root)'));
