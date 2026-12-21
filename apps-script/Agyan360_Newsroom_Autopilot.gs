@@ -527,7 +527,7 @@ function makeArticle(x, groqKey) {
     'केवल ये categories चुनें: ' + C.cats.join(', '),
     'SOURCE QUALITY: अगर publisher page अधूरा, paywall, login page, generic homepage, असंबंधित या पर्याप्त विवरण के बिना हो तो reject=true करें।',
     'FACTUAL ACCURACY: केवल source text में मौजूद facts लिखें। कोई date, quote, statistic, price, specification, name, motive, promise, eyewitness detail या context न गढ़ें। अनिश्चित बात को confirmed fact न बनाएं।',
-    'NUMERIC FACT CHECK: लेख में लिखी हर संख्या, तारीख, प्रतिशत, राशि, माप और गिनती publisher source text में स्पष्ट रूप से मौजूद होनी चाहिए। संख्या को बदलें, अनुमान से round करें या source में न दिए गए currency conversion/गणना न करें।'
+    'NUMERIC FACT CHECK: लेख में लिखी हर संख्या, तारीख, प्रतिशत, राशि, माप और गिनती publisher source text में स्पष्ट रूप से मौजूद होनी चाहिए। संख्या को बदलें, अनुमान से round करें या source में न दिए गए currency conversion/गणना न करें।',
     'ACTION-VERB ACCURACY: Source में जो action साफ लिखा है वही लिखें। “walked out to the anthem” का अर्थ राष्ट्रगान गाना नहीं है; “attended” का अर्थ “organised” नहीं; “helped open” का अर्थ “owned” नहीं। आस-पास के वाक्य से नया action या जिम्मेदारी न निकालें।',
     'QUOTES: Direct quote का अर्थ न बदलें। किसी के कथन को paraphrase कर सकते हैं, लेकिन उसे quotation marks में exact quote की तरह न दिखाएं। व्यंग्य/हास्य को तथ्यात्मक आरोप या कानूनी अपराध में न बदलें।',
     'CONTEXT AND COMPLETENESS: कहानी के सभी materially important चरण और उनका सही क्रम बनाए रखें। खासकर legal/official status, disputed claims, denials, investigations, corrections, relationships, marriage/divorce, final outcome और घटना के परिणाम न छोड़ें। यदि source बताता है कि कोई पद/खिताब केवल कागज़ पर था या आधिकारिक मान्यता संदिग्ध थी, तो यह caveat लेख में साफ रखें; केवल headline देखकर वास्तविक आधिकारिक पद न लिखें।',
@@ -673,11 +673,11 @@ function asciiDigits_(value) {
 }
 
 function numericTokens_(value) {
-  const matches = asciiDigits_(value).match(/(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?/g) || [];
+  const matches = asciiDigits_(value).match(/(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g) || [];
   return new Set(matches.map(function(token) {
     let normalized = token.replace(/,/g, '');
     if (normalized.indexOf('.') !== -1) {
-      normalized = normalized.replace(/0+$/, '').replace(/\\.$/, '');
+      normalized = normalized.replace(/0+$/, '').replace(/\.$/, '');
     }
     return normalized;
   }));
