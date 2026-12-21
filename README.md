@@ -17,6 +17,15 @@ RSS discovery → publisher article fetch → source extraction → Hindi draft 
 - Featured-image generation is optional. Render tries Gemini image generation and then OpenAI when configured. A draft can be created without a featured image because `imageRequired:false`.
 - Automatic scheduling is off by default. `startAutoRun()` enables the recurring 80-minute minimum-delay schedule; `stopAutoRun()` disables it and removes its trigger.
 
+## Homepage editorial rules
+
+- The Render homepage is a separate static front end; it reads published posts from the public WordPress.com posts API. It is not the WordPress.com theme homepage.
+- The hero uses the most recent post by default. To promote a manually selected story, add one of these WordPress tags to a recent post: `editor-pick`, `editors-pick`, `editor-choice`, or `featured-story`. A recent WordPress sticky post is also eligible.
+- The update strip is labelled "ब्रेकिंग" only when at least one post has a `breaking-news`, `breaking`, or `urgent-news` tag. Otherwise it is labelled "ताज़ा अपडेट".
+- Categories are grouped into visible homepage topics; the original WordPress category still appears in the post itself.
+- Only published posts appear on the public homepage. Drafts remain private to WordPress editors.
+- The homepage loads the first 60 published posts and offers a client-side "load more" control for those already fetched. The public page is not server-rendered; verify search-engine indexing separately.
+
 ## Components
 
 - Apps Script: `apps-script/Agyan360_Newsroom_Autopilot.gs`
