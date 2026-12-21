@@ -7,8 +7,6 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY || "";
 const FACTCHECK_KEY = process.env.GOOGLE_FACT_CHECK_API_KEY || "";
 const IMAGE_TOKEN = process.env.AGYAN360_AUTOMATION_TOKEN || "";
 const OPENAI_KEY = process.env.OPENAI_API_KEY || "";
-const GOOGLE_TTS_SERVICE_ACCOUNT_JSON = process.env.GOOGLE_TTS_SERVICE_ACCOUNT_JSON || "";
-let googleTtsTokenCache = { token: "", expiresAt: 0 };
 const MAX_BODY = 24 * 1024 * 1024;
 const counters = new Map();
 
@@ -219,158 +217,6 @@ async function generateImage(body) {
   }
   throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
 }
-async function getGoogleTtsAccessToken() {
-  if (googleTtsTokenCache.token && googleTtsTokenCache.expiresAt > Date.now() + 60000) return googleTtsTokenCache.token;
-  if (!GOOGLE_TTS_SERVICE_ACCOUNT_JSON) throw Object.assign(new Error("GOOGLE_TTS_SERVICE_ACCOUNT_JSON Render backend में सेट नहीं है।"), { status: 503, code: "GOOGLE_TTS_CREDENTIALS_MISSING" });
-  let account;
-  try { account = JSON.parse(GOOGLE_TTS_SERVICE_ACCOUNT_JSON); } catch (_) { throw Object.assign(new Error("Google TTS service account JSON invalid है।"), { status: 503 }); }
-  if (!account.client_email || !account.private_key) throw Object.assign(new Error("Google TTS service account में client_email/private_key missing है।"), { status: 503 });
-  const enc = value => Buffer.from(value).toString("base64url");
-  const now = Math.floor(Date.now() / 1000);
-  const unsigned = enc(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + enc(JSON.stringify({
-    iss: account.client_email, scope: "https://www.googleapis.com/auth/cloud-platform",
-    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600
-  }));
-  const signer = crypto.createSign("RSA-SHA256");
-  signer.update(unsigned);
-  const assertion = unsigned + "." + signer.sign(account.private_key, "base64url");
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
-    signal: AbortSignal.timeout(20000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.access_token) throw Object.assign(new Error("Google OAuth token error: " + ((data.error_description || data.error) || response.status)), { status: 502 });
-  googleTtsTokenCache = { token: data.access_token, expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000 };
-  return data.access_token;
-}
-function splitTextByBytes(text, maxBytes) {
-  const chunks = [];
-  let current = "";
-  let bytes = 0;
-  for (const char of text) {
-    const size = Buffer.byteLength(char, "utf8");
-    if (bytes + size > maxBytes && current) { chunks.push(current); current = ""; bytes = 0; }
-    current += char; bytes += size;
-  }
-  if (current) chunks.push(current);
-  return chunks;
-}
-async function generateAudio(body) {
-  const text = String(body.text || "").trim();
-  if (text.length < 80 || text.length > 24000) throw Object.assign(new Error("Podcast narration 80 से 24,000 अक्षरों के बीच होनी चाहिए।"), { status: 400 });
-  const token = await getGoogleTtsAccessToken();
-  const chunks = splitTextByBytes(text, 4500);
-  const audioParts = [];
-  for (const chunk of chunks) {
-    const response = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        input: { text: chunk },
-        voice: { languageCode: "hi-IN", name: process.env.GOOGLE_TTS_VOICE || "hi-IN-Standard-A" },
-        audioConfig: { audioEncoding: "MP3", speakingRate: 1.0 }
-      }),
-      signal: AbortSignal.timeout(60000)
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.audioContent) throw Object.assign(new Error("Google Cloud TTS HTTP " + response.status + ": " + ((data.error && data.error.message) || "Audio response missing")), { status: 502 });
-    audioParts.push(Buffer.from(data.audioContent, "base64"));
-  }
-  return { mimeType: "audio/mpeg", audioBase64: Buffer.concat(audioParts).toString("base64"), format: "mp3", provider: "Google Cloud Text-to-Speech", voice: process.env.GOOGLE_TTS_VOICE || "hi-IN-Standard-A", chunks: chunks.length };
-}
-
-const WP_CLIENT_ID = process.env.WP_CLIENT_ID || "";
-const WP_CLIENT_SECRET = process.env.WP_CLIENT_SECRET || "";
-const WP_REDIRECT_URI = process.env.WP_REDIRECT_URI || "";
-const WP_OAUTH_STATE_SECRET = process.env.WP_OAUTH_STATE_SECRET || "";
-
-function safeEqual(a, b) {
-  const aa = Buffer.from(String(a));
-  const bb = Buffer.from(String(b));
-  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
-}
-function signOAuthState(payload) {
-  return crypto.createHmac("sha256", WP_OAUTH_STATE_SECRET).update(payload).digest("base64url");
-}
-function htmlEscape(value) {
-  return String(value || "").replace(/[&<>"']/g, function(ch) {
-    return ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch];
-  });
-}
-function oauthPage(res, status, html) {
-  res.writeHead(status, {
-    "Content-Type": "text/html; charset=utf-8",
-    "Cache-Control": "no-store, no-cache, must-revalidate, private",
-    "Pragma": "no-cache",
-    "Referrer-Policy": "no-referrer",
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
-  });
-  res.end(html);
-}
-function startWordPressOAuth(res) {
-  if (!WP_CLIENT_ID || !WP_REDIRECT_URI || !WP_OAUTH_STATE_SECRET) {
-    return oauthPage(res, 503, "<h2>OAuth setup incomplete</h2><p>Set WP_CLIENT_ID, WP_REDIRECT_URI and WP_OAUTH_STATE_SECRET in Render.</p>");
-  }
-  const payload = Buffer.from(String(Date.now()) + "." + crypto.randomBytes(24).toString("hex")).toString("base64url");
-  const state = payload + "." + signOAuthState(payload);
-  const params = new URLSearchParams({
-    client_id: WP_CLIENT_ID,
-    redirect_uri: WP_REDIRECT_URI,
-    response_type: "code",
-    scope: "posts media",
-    blog: process.env.WP_SITE_SLUG || "agyan360.wordpress.com",
-    state: state
-  });
-  res.writeHead(302, { Location: "https://public-api.wordpress.com/oauth2/authorize?" + params.toString(), "Cache-Control": "no-store" });
-  res.end();
-}
-async function finishWordPressOAuth(url, res) {
-  const code = url.searchParams.get("code") || "";
-  const state = url.searchParams.get("state") || "";
-  const error = url.searchParams.get("error") || "";
-  if (error) return oauthPage(res, 400, "<h2>WordPress authorization denied</h2><p>" + htmlEscape(error) + "</p>");
-  if (!code || !state || !WP_CLIENT_ID || !WP_CLIENT_SECRET || !WP_REDIRECT_URI || !WP_OAUTH_STATE_SECRET) {
-    return oauthPage(res, 400, "<h2>OAuth callback incomplete</h2><p>Restart at /auth/wp/start.</p>");
-  }
-  const split = state.lastIndexOf(".");
-  if (split < 1) return oauthPage(res, 400, "<h2>Invalid OAuth state</h2>");
-  const payload = state.slice(0, split);
-  const signature = state.slice(split + 1);
-  if (!safeEqual(signature, signOAuthState(payload))) return oauthPage(res, 400, "<h2>OAuth state validation failed</h2>");
-  let decoded;
-  try { decoded = Buffer.from(payload, "base64url").toString("utf8"); } catch (_) {}
-  const timestamp = Number(String(decoded || "").split(".")[0]);
-  if (!timestamp || Date.now() - timestamp > 10 * 60 * 1000 || timestamp > Date.now() + 30000) {
-    return oauthPage(res, 400, "<h2>OAuth state expired</h2><p>Restart at /auth/wp/start.</p>");
-  }
-  const form = new URLSearchParams({
-    client_id: WP_CLIENT_ID,
-    client_secret: WP_CLIENT_SECRET,
-    code: code,
-    grant_type: "authorization_code",
-    redirect_uri: WP_REDIRECT_URI
-  });
-  const tokenResponse = await fetch("https://public-api.wordpress.com/oauth2/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: form.toString(),
-    signal: AbortSignal.timeout(20000)
-  });
-  const data = await tokenResponse.json().catch(function() { return {}; });
-  if (!tokenResponse.ok || !data.access_token) {
-    return oauthPage(res, 502, "<h2>WordPress token exchange failed</h2><p>HTTP " + tokenResponse.status + ". Verify Client ID, rotated Client Secret and exact Redirect URI in WordPress Developer Console. No credentials were logged.</p>");
-  }
-  const token = htmlEscape(data.access_token);
-  return oauthPage(res, 200,
-    "<!doctype html><html><head><meta charset='utf-8'><title>Agyan360 WordPress OAuth</title></head><body style='font:16px system-ui;max-width:720px;margin:40px auto;padding:0 16px'>" +
-    "<h2>WordPress authorization completed</h2><p>Copy this token directly into Apps Script → Project Settings → Script Properties → <code>WP_ACCESS_TOKEN</code>. Do not send it in chat or save it in GitHub.</p>" +
-    "<textarea readonly rows='5' style='width:100%;font:13px monospace'>" + token + "</textarea>" +
-    "<p>Close this page after copying. This response is not cached and the token is not written to server logs.</p></body></html>"
-  );
-}
-
 const app = http.createServer(async function (req, res) {
   cors(req, res);
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
@@ -387,7 +233,7 @@ const app = http.createServer(async function (req, res) {
     return reply(res, 200, {
       ok: true,
       service: "agyan360-fact-check-api",
-      configured: { gemini: Boolean(GEMINI_KEY), googleFactCheck: Boolean(FACTCHECK_KEY), imageAutomationToken: Boolean(IMAGE_TOKEN), openaiImage: Boolean(OPENAI_KEY), googleTts: Boolean(GOOGLE_TTS_SERVICE_ACCOUNT_JSON) },
+      configured: { gemini: Boolean(GEMINI_KEY), googleFactCheck: Boolean(FACTCHECK_KEY), imageAutomationToken: Boolean(IMAGE_TOKEN), openaiImage: Boolean(OPENAI_KEY), googleTts: false },
       capabilities: {
         textFactCheck: Boolean(FACTCHECK_KEY),
         urlFactCheck: Boolean(FACTCHECK_KEY),
@@ -401,9 +247,9 @@ const app = http.createServer(async function (req, res) {
   if (!allowRate(req)) return reply(res, 429, { error: "Too many requests. Try again later." });
   try {
     const body = await readJson(req);
-    if (url.pathname === "/api/generate-image" || url.pathname === "/api/generate-audio") {
+    if (url.pathname === "/api/generate-image") {
       if (!IMAGE_TOKEN || req.headers["x-agyan360-token"] !== IMAGE_TOKEN) return reply(res, 401, { error: "Media automation is not authorized." });
-      return reply(res, 200, url.pathname === "/api/generate-image" ? await generateImage(body) : await generateAudio(body));
+      return reply(res, 200, await generateImage(body));
     }
     return reply(res, 200, await factCheck(body));
   } catch (err) {
