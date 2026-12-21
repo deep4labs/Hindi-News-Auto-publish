@@ -8,7 +8,7 @@ RSS discovery → source-quality gate → Hindi article generation → optional 
 
 - Text provider order: Groq (OpenAI GPT-OSS 120B) → Gemini 3.8 Flash → OpenRouter.
 - RSS feeds retry with backoff. The YouTube creator feed is not used for article publishing because its RSS teasers are not sufficient source evidence.
-- A story is eligible only when its publisher can be identified, the source URL is valid, and the RSS summary contains at least 260 characters. Social-platform posts/creator feeds are rejected as article sources.
+- A story is eligible only when its publisher can be identified, the direct publisher URL is available, and the cleaned RSS summary contains at least 140 characters. Each feed now logs fetched, accepted, duplicate, source-rejected and blocked counts. Social-platform posts/creator feeds are rejected as article sources.
 - AI must reject thin teasers and cannot claim to have opened or read the full linked article. Articles are limited to facts in the supplied RSS title and summary.
 - WordPress posts are always created with status `draft`. Nothing is auto-published.
 - Featured-image generation is optional. The Render API tries Gemini image generation first and OpenAI image generation second when the relevant keys are configured. When the image provider has no quota and no fallback key is configured, the draft may be created without an image.
