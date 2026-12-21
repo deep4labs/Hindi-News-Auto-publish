@@ -49,7 +49,7 @@ jobs:
           assert.ok(homepage.indexOf('if(names.some(x=>/science/.test(x)))') < homepage.indexOf('if(names.some(x=>/how-to|tutorial|hack|comparison|explainer|guide/.test(x)))'), 'Science & Explainers must not be classified as How-To');
           assert.ok(homepage.includes('&search='), 'homepage search must use the WordPress search parameter');
           assert.ok(homepage.includes('aria-label="मुख्य नेविगेशन"'));
-          assert.ok(homepage.includes('function attachImageFallbacks(root)'));
+          assert.ok(homepage.includes('function attachImageFallbacks(root,heroFallbacks=[] )') || homepage.includes('function attachImageFallbacks(root,heroFallbacks=[])'), 'homepage image fallback must accept alternate hero images');
           assert.ok(!homepage.includes('mostReadList'), 'Do not show a fake Most Read module');
           assert.ok(!homepage.includes('breakingText'), 'Do not duplicate the lead as a breaking strip');
           inlineScripts(homepage).forEach(script => new Function(script));
