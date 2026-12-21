@@ -175,9 +175,12 @@ jobs:
             }
           };
           const Utilities = { sleep() {} };
-          const helpers = new Function('UrlFetchApp', 'XmlService', 'Utilities',
+          const mockProperties = { getProperty() { return null; }, setProperty() {} };
+          const mockPropertiesService = { getScriptProperties() { return mockProperties; } };
+          const mockSession = { getScriptTimeZone() { return 'UTC'; } };
+          const helpers = new Function('UrlFetchApp', 'XmlService', 'Utilities', 'PropertiesService', 'Session',
             source + '\nreturn { fetchFeedsBatch, makePost, sortCandidates_, buildTelegramBroadcastMessage_ };'
-          )(UrlFetchApp, XmlService, Utilities);
+          )(UrlFetchApp, XmlService, Utilities, mockPropertiesService, mockSession);
 
           const feeds = [
             ['DIRECT_A', 'https://publisher.example/rss-a.xml'],
