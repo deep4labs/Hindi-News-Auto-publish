@@ -77,12 +77,7 @@ function runNewsPipeline(){
       }
     });
 
-    all.sort(function(a,b) {
-      const aGoogle = googleNewsArticleId(a.link) ? 1 : 0;
-      const bGoogle = googleNewsArticleId(b.link) ? 1 : 0;
-      if (aGoogle !== bGoogle) return aGoogle - bGoogle;
-      return new Date(b.date || 0) - new Date(a.date || 0);
-    });
+    sortCandidates_(all);
     if (!all.length) {
       log('NO_ITEMS','','','','','','','','','No candidates accepted. Review the FEED_SCAN rows immediately above for per-feed counts, and FEED_ERROR rows for fetch failures.');
       return;
@@ -387,6 +382,21 @@ function sourceEligibilityReason(item) {
 
 function isEligibleStory(item) {
   return sourceEligibilityReason(item) === '';
+}
+
+function sortCandidates_(items) {
+  return items.sort(function(a, b) {
+    const parsedA = Date.parse(a.date || '');
+    const parsedB = Date.parse(b.date || '');
+    const dateA = Number.isFinite(parsedA) ? parsedA : 0;
+    const dateB = Number.isFinite(parsedB) ? parsedB : 0;
+    // Publication time determines editorial recency. A direct publisher URL
+    // is preferred only when two candidates have the same publication time.
+    if (dateA !== dateB) return dateB - dateA;
+    const googleA = googleNewsArticleId(a.link) ? 1 : 0;
+    const googleB = googleNewsArticleId(b.link) ? 1 : 0;
+    return googleA - googleB;
+  });
 }
 
 function googleNewsCooldownActive() {
