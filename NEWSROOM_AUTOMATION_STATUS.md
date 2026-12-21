@@ -39,6 +39,13 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 7. Check the Newsroom Log sheet for the source status, WordPress draft ID, image ID, and Telegram result.
 8. Only after a successful manual test, run `startAutoRun()` to enable the recurring schedule.
 
+## New source-number consistency safeguard
+
+- Every generated number in the article title, meta description and HTML body is compared with numeric values present in the publisher title/date/article text. Hindi digits and comma-grouped numbers are normalized before comparison.
+- If a generated number is not present in the supplied publisher evidence, that provider's draft is rejected and the next configured AI provider is tried. If no provider passes, the story is not sent to WordPress; a `FACT_CHECK_REJECT` row is written when numeric mismatches caused the rejection.
+- Provider output now passes the existing structural, category, source URL, HTML-safety, article-length and numeric checks before it is accepted, so a parseable but invalid first response no longer prevents failover.
+- This is a conservative **source-number consistency check**, not independent verification that the publisher's own figures are true. It does not prove that a number is attached to the correct event/metric, catch missing facts, or replace confirmation against an official/primary source. WordPress remains Draft-only.
+
 ## Known external dependencies / limitations
 
 - The prior image failure was a provider quota error: Gemini reported a Free Tier input-token limit of zero. That is not fixed by changing Apps Script code. The Render image endpoint already has an OpenAI fallback when `OPENAI_API_KEY` is configured; without available Gemini quota or an OpenAI fallback key, a draft can be created without a featured image.
