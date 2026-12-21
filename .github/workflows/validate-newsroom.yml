@@ -83,6 +83,96 @@ jobs:
             process.exitCode = 1;
           });
           NODE
+      - name: Test Apps Script RSS batching and WordPress draft safety
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const source = fs.readFileSync('apps-script/Agyan360_Newsroom_Autopilot.gs', 'utf8');
+          let batchCalls = 0;
+          let postedPayload = null;
+          const fakeItem = {
+            getChild(name) {
+              const values = {
+                title: 'A sufficiently long test headline',
+                link: 'https://publisher.example/story',
+                guid: 'test-guid',
+                description: 'Test article teaser',
+                pubDate: 'Mon, 21 Dec 2026 10:00:00 GMT',
+                author: 'Publisher Example'
+              };
+              return Object.prototype.hasOwnProperty.call(values, name)
+                ? { getText: () => values[name] }
+                : null;
+            }
+          };
+          const fakeChannel = {
+            getChildren(name) { return name === 'item' ? [fakeItem] : []; }
+          };
+          const fakeRoot = {
+            getChild(name) { return name === 'channel' ? fakeChannel : null; },
+            getNamespace() { return null; }
+          };
+          const XmlService = { parse() { return { getRootElement: () => fakeRoot }; } };
+          const fakeResponse = status => ({
+            getResponseCode() { return status; },
+            getContentText() { return '<rss></rss>'; }
+          });
+          const UrlFetchApp = {
+            fetchAll(requests) {
+              batchCalls += 1;
+              if (batchCalls === 1) {
+                return requests.map((request, index) => fakeResponse(index === 1 ? 429 : 200));
+              }
+              return requests.map(() => fakeResponse(200));
+            },
+            fetch(url, options) {
+              postedPayload = JSON.parse(options.payload);
+              return {
+                getResponseCode() { return 201; },
+                getContentText() { return JSON.stringify({ ID: 77, status: 'draft', URL: 'https://agyan360.wordpress.com/?p=77' }); }
+              };
+            }
+          };
+          const Utilities = { sleep() {} };
+          const helpers = new Function('UrlFetchApp', 'XmlService', 'Utilities',
+            source + '\nreturn { fetchFeedsBatch, makePost };'
+          )(UrlFetchApp, XmlService, Utilities);
+
+          const feeds = [
+            ['DIRECT_A', 'https://publisher.example/rss-a.xml'],
+            ['DIRECT_B', 'https://publisher.example/rss-b.xml'],
+            ['DIRECT_C', 'https://publisher.example/rss-c.xml']
+          ];
+          const feedResults = helpers.fetchFeedsBatch(feeds);
+          assert.equal(feedResults.length, 3);
+          assert.equal(batchCalls, 2, 'one retry batch should handle a transient 429');
+          assert.ok(feedResults.every(result => !result.error && result.items.length === 1));
+          assert.equal(feedResults[1].items[0].title, 'A sufficiently long test headline');
+
+          const article = {
+            title: 'Test draft',
+            content_html: '<p>Test content</p>',
+            slug: 'test-draft',
+            meta_description: 'Test description',
+            category: 'Technology',
+            tags: []
+          };
+          const post = helpers.makePost(article, 'agyan360.wordpress.com', 'fake-token', '');
+          assert.equal(post.ID, 77);
+          assert.equal(postedPayload.status, 'draft');
+          assert.ok(!Object.prototype.hasOwnProperty.call(postedPayload, 'featured_image'));
+
+          UrlFetchApp.fetch = () => ({
+            getResponseCode() { return 201; },
+            getContentText() { return JSON.stringify({ status: 'draft' }); }
+          });
+          assert.throws(
+            () => helpers.makePost(article, 'agyan360.wordpress.com', 'fake-token', ''),
+            error => error.code === 'WP_POST_RESULT_UNCERTAIN'
+          );
+          console.log('RSS batch retry, draft-only payload, optional featured image and uncertain-post stop passed.');
+          NODE
       - name: Validate Apps Script syntax and safety invariants
         run: |
           node <<'NODE'
