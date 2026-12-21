@@ -869,9 +869,23 @@ function check(article, item) {
   if (article.content_html.length < 1200 || (article.content_html.match(/<p\b/gi) || []).length < 3) {
     throw Error('Article body is too short or lacks a useful paragraph structure.');
   }
-  if (/<(script|style|iframe|img|form)\b/i.test(article.content_html) ||
-      /\son[a-z]+\s*=|javascript:/i.test(article.content_html)) {
-    throw Error('Unsafe or unsupported HTML found in generated article.');
+  const allowedTags = new Set(['h2', 'h3', 'p', 'ul', 'ol', 'li', 'strong', 'a']);
+  const htmlTags = article.content_html.match(/<\/?[a-z][a-z0-9]*\b[^>]*>/gi) || [];
+  htmlTags.forEach(function(tag) {
+    const match = tag.match(/^<\/?([a-z][a-z0-9]*)\b/i);
+    const tagName = match ? match[1].toLowerCase() : '';
+    if (!allowedTags.has(tagName)) {
+      throw Error('Unsupported HTML element in generated article: ' + (tagName || 'unknown'));
+    }
+  });
+  const links = article.content_html.matchAll(/\bhref\s*=\s*["']([^"']+)["']/gi);
+  for (const link of links) {
+    if (!/^https?:\/\//i.test(link[1].trim())) {
+      throw Error('Generated article contains a non-HTTP(S) link.');
+    }
+  }
+  if (/\son[a-z]+\s*=|javascript:/i.test(article.content_html)) {
+    throw Error('Unsafe event handler or JavaScript URL found in generated article.');
   }
   if (!article.content_html.includes(item.link)) {
     article.content_html += '<p><strong>स्रोत:</strong> <a href="' +
