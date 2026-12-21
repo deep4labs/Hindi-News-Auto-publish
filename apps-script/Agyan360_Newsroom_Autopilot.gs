@@ -186,7 +186,8 @@ function feedRequest(url) {
     method: 'get',
     muteHttpExceptions: true,
     followRedirects: true,
-    headers: { 'User-Agent': 'Agyan360-Newsroom/1.0 (+https://agyan360.wordpress.com)' }
+    headers: { 'User-Agent': 'Agyan360-Newsroom/1.0 (+https://agyan360.wordpress.com)' },
+    timeoutSeconds: 12
   };
 }
 
@@ -612,7 +613,7 @@ function fetchPublisherArticle(item) {
         'Accept-Language': 'en-IN,en;q=0.9'
       },
       muteHttpExceptions: true,
-      timeoutSeconds: 30
+      timeoutSeconds: 20
     });
     if (response.getResponseCode() < 200 || response.getResponseCode() > 299) {
       throw Error('Publisher page HTTP ' + response.getResponseCode());
@@ -741,7 +742,8 @@ function makeArticle(x, groqKey) {
         contentType: 'application/json',
         headers: Object.assign({ 'Content-Type': 'application/json' }, provider.headers || {}),
         payload: JSON.stringify(provider.body),
-        muteHttpExceptions: true
+        muteHttpExceptions: true,
+        timeoutSeconds: 45
       });
       const code = response.getResponseCode();
       const raw = response.getContentText();
@@ -896,7 +898,8 @@ function makeImage(article, token) {
       method: 'post',
       headers: { Authorization: 'Bearer ' + token },
       payload: { 'media[]': blob },
-      muteHttpExceptions: true
+      muteHttpExceptions: true,
+      timeoutSeconds: 30
     }
   );
   if (mediaResponse.getResponseCode() < 200 || mediaResponse.getResponseCode() > 299) {
@@ -929,7 +932,8 @@ function makePost(article, site, token, imageId) {
     contentType: 'application/json',
     headers: { Authorization: 'Bearer ' + token },
     payload: JSON.stringify(payload),
-    muteHttpExceptions: true
+    muteHttpExceptions: true,
+    timeoutSeconds: 30
   });
   if (response.getResponseCode() < 200 || response.getResponseCode() > 299) {
     throw Error('WP post ' + response.getResponseCode() + ': ' + response.getContentText().slice(0, 500));
@@ -973,7 +977,8 @@ function telegram(props, article, item, post) {
       parse_mode: 'HTML',
       disable_web_page_preview: true
     }),
-    muteHttpExceptions: true
+    muteHttpExceptions: true,
+    timeoutSeconds: 20
   });
   let result = {};
   try { result = JSON.parse(response.getContentText()); } catch (_) {}
@@ -1015,7 +1020,8 @@ function testWPToken() {
     {
       method: 'get',
       headers: { Authorization: 'Bearer ' + token },
-      muteHttpExceptions: true
+      muteHttpExceptions: true,
+      timeoutSeconds: 20
     }
   );
   const code = response.getResponseCode();
