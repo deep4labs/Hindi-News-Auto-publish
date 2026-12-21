@@ -7,6 +7,9 @@ const GEMINI_KEY = process.env.GEMINI_API_KEY || "";
 const FACTCHECK_KEY = process.env.GOOGLE_FACT_CHECK_API_KEY || "";
 const IMAGE_TOKEN = process.env.AGYAN360_AUTOMATION_TOKEN || "";
 const OPENAI_KEY = process.env.OPENAI_API_KEY || "";
+const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "";
+const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || "";
+const CLOUDFLARE_IMAGE_MODEL = process.env.CLOUDFLARE_IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell";
 const MAX_BODY = 24 * 1024 * 1024;
 const counters = new Map();
 
@@ -217,6 +220,26 @@ async function generateImage(body) {
       return { mimeType: image.mime_type || image.mimeType || "image/png", imageBase64: image.data, model: "gemini-3.1-flash-image", provider: "Gemini" };
     } catch (e) { failures.push("Gemini: " + e.message); }
   }
+  if (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN) {
+    try {
+      const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
+        encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/run/" + CLOUDFLARE_IMAGE_MODEL;
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + CLOUDFLARE_API_TOKEN, "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: safePrompt, steps: 4 }),
+        signal: AbortSignal.timeout(120000)
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || data.success === false) {
+        const detail = (data.errors && data.errors[0] && data.errors[0].message) || ("Cloudflare image HTTP " + r.status);
+        throw new Error(detail);
+      }
+      const encoded = data.result && data.result.image;
+      if (!encoded) throw new Error("Cloudflare image output missing.");
+      return { mimeType: "image/jpeg", imageBase64: encoded, model: CLOUDFLARE_IMAGE_MODEL, provider: "Cloudflare Workers AI" };
+    } catch (e) { failures.push("Cloudflare Workers AI: " + e.message); }
+  }
   if (OPENAI_KEY) {
     try {
       const r = await fetch("https://api.openai.com/v1/images/generations", {
@@ -367,6 +390,7 @@ const app = http.createServer(async function (req, res) {
         googleFactCheck: Boolean(FACTCHECK_KEY),
         imageAutomationToken: Boolean(IMAGE_TOKEN),
         openaiImage: Boolean(OPENAI_KEY),
+        cloudflareImage: Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN),
         wordpressOAuth: Boolean(process.env.WP_CLIENT_ID && process.env.WP_CLIENT_SECRET &&
           process.env.WP_REDIRECT_URI && process.env.WP_OAUTH_STATE_SECRET && process.env.WP_SITE_SLUG),
         googleTts: false
@@ -376,7 +400,7 @@ const app = http.createServer(async function (req, res) {
         urlFactCheck: Boolean(FACTCHECK_KEY),
         imageFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
         videoFactCheck: Boolean(FACTCHECK_KEY && GEMINI_KEY),
-        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY) && IMAGE_TOKEN),
+        newsImageGeneration: Boolean((GEMINI_KEY || OPENAI_KEY || (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN)) && IMAGE_TOKEN),
         imageProviderQuotaVerified: false,
         podcastAudioGeneration: false
       },
