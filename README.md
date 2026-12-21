@@ -1,36 +1,42 @@
 # अGyan360 Newsroom
 
-Agyan360 Hindi newsroom automation uses Google Apps Script and a small Node API hosted on Render.
+Google Apps Script newsroom automation with a small Node.js API on Render.
 
-## Pipeline
+## Current pipeline
 
-RSS discovery → source-quality gate → Hindi article generation → optional featured image → WordPress **Draft** → Google Sheets log → Telegram notification.
+RSS discovery → publisher article fetch → source extraction → Hindi draft generation → numeric/source consistency checks → optional featured image → WordPress **Draft** → Google Sheets log → Telegram notification.
 
-- Text provider order: Groq (OpenAI GPT-OSS 120B) → Gemini 3.8 Flash → OpenRouter.
-- RSS feeds retry with backoff. The YouTube creator feed is not used for article publishing because its RSS teasers are not sufficient source evidence.
-- RSS teaser length is no longer treated as proof of article substance. Google News article links are resolved to the real publisher URL; the publisher page is fetched and structured article text is extracted from JSON-LD or the article/main HTML before AI writing. Publisher text shorter than 700 characters is rejected.
-- Direct publisher feeds (OpenAI, Google AI, Hugging Face, The Verge, Ars Technica, TechCrunch, BBC, Engadget, Variety, The Hollywood Reporter, PC Gamer and IGN) are prioritized over Google News aggregator links.
-- Up to 10 candidates are tried per run. On a Google News HTTP 429, the resolver is paused for 30 minutes; direct publisher feeds continue to be processed.
-- Each feed logs fetched, accepted, duplicate, source-rejected and blocked counts. Each candidate logs ARTICLE_CONTENT_READY, ARTICLE_FETCH_REJECT or ARTICLE_FETCH_SKIP with the reason. Social-platform posts/creator feeds are rejected as article sources.
-- AI must reject thin teasers and cannot claim to have opened or read the full linked article. Articles are limited to facts in the supplied RSS title and summary.
-- WordPress posts are always created with status `draft`. Nothing is auto-published.
-- Featured-image generation is optional. The Render API tries Gemini image generation first and OpenAI image generation second when the relevant keys are configured. When the image provider has no quota and no fallback key is configured, the draft may be created without an image.
-- Duplicate checks use normalized source URLs and RSS titles; stored URL properties are read as an object, not as an array.
-- Automatic scheduling is **off by default**. Run `startAutoRun()` to enable the 80-minute minimum-delay schedule, or `stopAutoRun()` to disable it and remove its triggers.
+- Current Apps Script entry point: `apps-script/Agyan360_Newsroom_Autopilot.gs`.
+- AI text provider order: Groq (`openai/gpt-oss-120b`) → Gemini (`gemini-3.8-flash`) → OpenRouter. A provider is skipped when its key is not configured.
+- RSS feeds are fetched in a parallel batch; transient HTTP 429/5xx responses receive one retry. Each feed has its own diagnostic row.
+- Direct publisher RSS feeds are tried before Google News redirect links. Google News resolver HTTP 429 activates a 30-minute cooldown for Google News links only.
+- The publisher article page is fetched. Article text is extracted from JSON-LD `articleBody` or article/main HTML. Source text shorter than 700 characters is rejected.
+- The AI prompt protects chronology, quotes, legal/official status, disputed claims and material outcomes. It must not invent facts or change the meaning of actions.
+- A conservative source-number check compares numbers in the generated title, slug, meta description and article body with numbers present in the publisher headline/date/article text. This is a consistency safeguard, not independent proof that the publisher's data is true.
+- Candidate processing has a runtime budget. WordPress post creation is draft-only. If a draft is created, a later Sheets/Telegram error cannot make the run continue to a second candidate.
+- Featured-image generation is optional. Render tries Gemini image generation and then OpenAI when configured. A draft can be created without a featured image because `imageRequired:false`.
+- Automatic scheduling is off by default. `startAutoRun()` enables the recurring 80-minute minimum-delay schedule; `stopAutoRun()` disables it and removes its trigger.
 
-## Source files
+## Components
 
 - Apps Script: `apps-script/Agyan360_Newsroom_Autopilot.gs`
 - Render API: `api/server.js`
-- Render API setup: `api/README.md`
-- Operational status: `NEWSROOM_AUTOMATION_STATUS.md`
+- Fact Check interface: `fact-check.html`
+- News website: `index.html`
+- CI: `.github/workflows/validate-newsroom.yml`
 
-GitHub commits do not automatically update the separate Google Apps Script project. Copy/import the reviewed Apps Script source into the actual Apps Script editor, then run `stopAutoRun()` once to remove any old recurring trigger before testing.
+## Required private configuration
 
-## Security
+Apps Script Script Properties: `WP_ACCESS_TOKEN`, `WP_SITE`, optional `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `SHEET_ID` or `NEWS_LOG_SHEET_ID`, `AGYAN360_API_URL`, `AGYAN360_AUTOMATION_TOKEN`, and optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`.
 
-Never commit API keys, WordPress OAuth secrets, access tokens, Telegram bot tokens, or the shared image-API token. Rotate any credentials previously exposed. Configure secrets only in Apps Script Project Settings or Render Environment.
+Render environment: `GEMINI_API_KEY`, `GOOGLE_FACT_CHECK_API_KEY`, `AGYAN360_AUTOMATION_TOKEN`, optional `OPENAI_API_KEY`, `CORS_ORIGIN`, and WordPress OAuth variables when the OAuth callback is used.
 
-## Verification status
+Never put access tokens, API keys, OAuth secrets or Telegram bot tokens in GitHub or chat.
 
-The Apps Script source was parsed and its key safety invariants were checked. A GitHub Actions workflow has also been added for ongoing syntax checks. Live WordPress scope access, media/post creation, AI provider calls, Sheets writes, and Telegram delivery still require the owner's credentials and an end-to-end run. A successful GitHub commit is not proof of a live pipeline run.
+## One-time Apps Script import
+
+A GitHub commit does not sync a separate Apps Script project. Import the complete current Apps Script file once into the target Apps Script editor, replacing its old contents. Save it, run `stopAutoRun()` once to remove any old triggers, run `setup()`, `testWPToken()`, and then one manual `runNewsPipeline()`. Keep automatic scheduling off until the manual run is verified.
+
+## Verification boundary
+
+GitHub Actions checks Apps Script syntax and numeric safeguards, homepage/Fact Check inline JavaScript syntax, and local API HTTP routes. Those tests do not exercise the user's private Script Properties, live Google account permissions, real AI quotas, WordPress media/post creation, Google Sheets or Telegram. A passing CI run is not proof of a completed live newsroom run.
