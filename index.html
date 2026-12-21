@@ -317,7 +317,7 @@ button{cursor:pointer}
 <script>
 "use strict";
 const API="https://public-api.wordpress.com/rest/v1.1/sites/agyan360.wordpress.com/posts/?number=60&order_by=date&order=DESC&pretty=1";
-const state={posts:[],topic:"all",query:"",visible:12,loading:false};
+const state={posts:[],topic:"all",query:"",visible:12,loading:false,loadingMore:false,hasMore:true};
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const slugify=value=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -453,8 +453,9 @@ function renderGrid(){
  $("#resultCount").textContent=display.length+" खबरें";
  $("#newsGrid").innerHTML=visible.length?visible.map(storyCard).join(""):'<div class="empty-state">इस विषय में अभी कोई खबर उपलब्ध नहीं है। दूसरा विषय चुनें या खोज बदलें।</div>';
  attachImageFallbacks($("#newsGrid"));
- $("#loadMore").hidden=display.length<=state.visible;
- $("#loadMore").textContent="और खबरें देखें ("+Math.min(state.visible,display.length)+" / "+display.length+")";
+ $("#loadMore").hidden=display.length<=state.visible&&!state.hasMore;
+ $("#loadMore").disabled=state.loadingMore;
+ $("#loadMore").textContent=state.loadingMore?"खबरें लाई जा रही हैं…":(display.length>state.visible?"और खबरें देखें ("+Math.min(state.visible,display.length)+" / "+display.length+")":(state.hasMore?"और खबरें लोड करें":"सभी खबरें दिखाई जा चुकी हैं"));
 }
 function render(){
  const all=state.posts;
@@ -477,6 +478,7 @@ async function load({silent=false}={}){
   if(!Array.isArray(data.posts))throw new Error("WordPress feed का data format सही नहीं है।");
   state.posts=data.posts.filter(post=>post&&post.ID&&post.title&&post.URL&&safeUrl(post.URL)!=="#")
    .sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  state.hasMore=Number.isFinite(Number(data.found))?state.posts.length<Number(data.found):data.posts.length>=60;
   render();
   $("#feedStatus").textContent=state.posts.length+" प्रकाशित खबरें · अपडेट "+new Date().toLocaleTimeString("hi-IN");
  }catch(error){
@@ -512,7 +514,43 @@ $("#searchForm").addEventListener("submit",event=>{
  render();
  $("#latest").scrollIntoView({behavior:"smooth",block:"start"});
 });
-$("#loadMore").addEventListener("click",()=>{state.visible+=12;renderGrid()});
+async function loadMoreStories(){
+ if(state.loadingMore)return;
+ const current=filteredPosts();
+ const alreadyVisible=current.filter(post=>{
+  if(state.topic!=="all"||state.query)return true;
+  const lead=$("#featureLayout").dataset.leadId;
+  const secondary=($("#featureLayout").dataset.secondaryIds||"").split(",");
+  return String(post.ID)!==lead&&!secondary.includes(String(post.ID));
+ });
+ if(state.visible<alreadyVisible.length){
+  state.visible+=12;
+  renderGrid();
+  return;
+ }
+ if(!state.hasMore)return;
+ state.loadingMore=true;
+ renderGrid();
+ try{
+  const url=API+"&offset="+encodeURIComponent(state.posts.length)+"&_refresh="+Date.now();
+  const response=await fetch(url,{cache:"no-store",credentials:"omit"});
+  if(!response.ok)throw new Error("WordPress feed HTTP "+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.posts))throw new Error("WordPress feed का अगला page सही format में नहीं है।");
+  const known=new Set(state.posts.map(post=>String(post.ID)));
+  const next=data.posts.filter(post=>post&&post.ID&&!known.has(String(post.ID))&&post.title&&post.URL&&safeUrl(post.URL)!=="#");
+  state.posts=state.posts.concat(next).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+  state.hasMore=Number.isFinite(Number(data.found))?state.posts.length<Number(data.found):data.posts.length>=60;
+  if(!next.length)state.hasMore=false;
+ }catch(error){
+  $("#feedStatus").textContent="अगली खबरें लोड नहीं हुईं: "+error.message;
+ }finally{
+  state.loadingMore=false;
+  render();
+  if(state.posts.length>state.visible){state.visible+=12;renderGrid()}
+ }
+}
+$("#loadMore").addEventListener("click",loadMoreStories);
 $("#themeBtn").addEventListener("click",()=>{
  const next=document.documentElement.dataset.theme==="dark"?"light":"dark";
  document.documentElement.dataset.theme=next;
