@@ -28,7 +28,7 @@ Optional:
 - `OPENAI_IMAGE_MODEL`: defaults to `gpt-image-2.5-flare`.
 - `CORS_ORIGIN`: comma-separated allowed browser origins.
 
-The image fallback returns a 16:9 landscape image (1536 × 864). The health endpoint reports whether a key is configured; it does not consume a generation request and cannot guarantee quota, billing, model access or provider availability. A configured Gemini key alone is not proof that the image model can be used.
+The image fallback returns a 16:9 landscape JPEG (1536 × 864, compression 85) when OpenAI is used. Gemini output may be PNG or WebP depending on provider response. The health endpoint reports whether a key is configured; it does not consume a generation request and cannot guarantee quota, billing, model access or provider availability. A configured Gemini key alone is not proof that the image model can be used.
 
 WordPress OAuth callback variables, only when using this service to obtain a new WordPress token:
 - `WP_CLIENT_ID`
