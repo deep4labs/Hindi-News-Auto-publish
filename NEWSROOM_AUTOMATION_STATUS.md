@@ -6,7 +6,7 @@ Google Apps Script is the automation runtime (not n8n). Render hosts the protect
 
 ## Required pipeline
 
-RSS → publisher and evidence gate → Hindi article → optional image → WordPress Draft → Google Sheets → Telegram.
+RSS → publisher and evidence gate → Hindi article → optional image → WordPress public post → Google Sheets → Telegram channel broadcast.
 
 ## Repairs committed to main
 
@@ -21,8 +21,8 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 - Reworked the Hindi writing prompt to reject promotional teasers and thin source material, and to avoid generic filler and unsupported claims.
 - Corrected the Telegram numeric chat-ID regex and actual newline characters in messages.
 - Added explicit `startAutoRun()` and `stopAutoRun()` controls. Scheduling is off by default; the 80-minute trigger is only created when `AUTO_RUN_ENABLED=true`.
-- Changed the WordPress token test to use the site's posts endpoint. The OAuth flow requests `posts media`, not the special `auth` scope required by `/me/`.
-- WordPress post status remains hardcoded to draft. The featured-image field is omitted when image upload failed.
+- Changed the WordPress token test to use the site's posts endpoint. The OAuth flow requests `posts media taxonomy`, not the special `auth` scope required by `/me/`.
+- At the earlier repair stage, WordPress post status was hardcoded to draft. The public-publishing release described below supersedes that setting. The featured-image field is omitted when image upload failed.
 - Google Sheets supports `NEWS_LOG_SHEET_ID` and falls back to `SHEET_ID`.
 - RSS requests retry with exponential backoff. The YouTube creator feed was removed from automated article input because a creator-video teaser is not sufficient evidence for a news article.
 - Podcast generation remains disabled; the legacy audio route returns HTTP 410.
@@ -34,10 +34,11 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 2. Save the Apps Script project.
 3. Run `stopAutoRun()` once and authorize it. This removes any previously created `runNewsPipeline` triggers.
 4. Run `setup()` once.
-5. Run `testWPToken()`. It checks read access to the site's posts endpoint using the `posts` scope; it does not create or publish a post.
-6. If Telegram is configured, run `testTelegramToken()` to validate the raw BotFather token with a read-only `getMe` call.
-7. Check WordPress Drafts for existing content before the next step. Run `runNewsPipeline()` manually only when ready to create another Draft.
-8. Check the Newsroom Log sheet for source status, WordPress draft ID, image ID, and Telegram result.
+5. Run `testWPToken()`. It checks read access to the site's posts endpoint and does not create a post.
+6. Run `testTelegramToken()` to validate the raw BotFather token with a read-only `getMe` call.
+7. Set TELEGRAM_CHANNEL_ID to the public channel username or private channel ID (starting -100), add the bot as an admin with Post Messages permission, and run testTelegramBroadcast(); this performs read-only getChat and getChatMember checks.
+8. Run runNewsPipeline() manually only when ready to publish a public WordPress post and send a channel broadcast.
+9. Check the published post, Newsroom Log, image status, and Telegram channel message.
 9. Only after a successful manual test, run `startAutoRun()` to enable the recurring schedule.
 
 ## Latest cross-system repairs
@@ -46,9 +47,9 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 - Added parallel RSS retrieval with isolated feed parsing and one retry for transient HTTP 429/5xx responses.
 - Added bounded request timeouts: RSS 12s, Google News resolver page/batch 18s each, publisher page 15s, each AI provider 25s, Render image API 150s, WordPress media/post 20s, Telegram 15s and WordPress token check 15s.
 - The candidate loop stops before starting another candidate after its four-minute processing budget.
-- After WordPress confirms a Draft, Sheet/deduplication/Telegram errors are isolated; they cannot make the loop continue to another candidate and create a second Draft in the same run.
+- After WordPress confirms a public post, Sheet/deduplication/Telegram errors are isolated; they cannot make the loop continue to another candidate and create a second post in the same run.
 - If WordPress returns success without a post ID, the run stops with `WP_POST_RESULT_UNCERTAIN` instead of trying another candidate.
-- Missing Telegram configuration is logged as `TELEGRAM_SKIPPED`.
+- Missing channel configuration is logged as `TELEGRAM_BROADCAST_SKIPPED`.
 - Numeric source-consistency checking includes the title, slug, meta description and article body. Hindi digits, western comma groups and Indian comma groups are normalized.
 - Image filenames now use an extension matching the returned MIME type. WordPress media remains optional.
 
@@ -67,11 +68,11 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 ### Limits of automated fact checks
 - Generated numbers are compared to values present in publisher title/date/article text. This is a conservative **source-number consistency check**, not independent verification that the publisher's data is true or that each figure is attached to the correct metric.
 - No CI test can use the user's private Apps Script properties or prove WordPress/Sheets/Telegram delivery. A passing GitHub run is not an end-to-end account test.
-- WordPress remains Draft-only.
+- WordPress was Draft-only in the earlier repair release. The later public-publishing update below changes this.
 
 ## Known external dependencies / limitations
 
-- The prior image failure was a provider quota error: Gemini reported a Free Tier input-token limit of zero. That is not fixed by changing Apps Script code. The Render image endpoint already has an OpenAI fallback when `OPENAI_API_KEY` is configured; without available Gemini quota or an OpenAI fallback key, a draft can be created without a featured image.
+- The prior image failure was a provider quota error: Gemini reported a Free Tier input-token limit of zero. That is not fixed by changing Apps Script code. The Render image endpoint already has an OpenAI fallback when `OPENAI_API_KEY` is configured; without available Gemini quota or an OpenAI fallback key, a public post can still be created without a featured image because image generation is optional.
 - The AI receives extracted publisher article text. A further editorial prompt update prioritizes accurate action verbs, faithful quote meaning, chronology, legal/official-status caveats, disputes, and material outcomes; it targets 350–550 Hindi words when the source supports that length. This is a prompt safeguard, not automated fact-by-fact verification.
 - A YouTube RSS HTTP 503 is an upstream feed failure, not an Apps Script syntax error.
 
@@ -94,8 +95,20 @@ RSS → publisher and evidence gate → Hindi article → optional image → Wor
 
 ## Not yet verified live
 
-- The modified Apps Script has not yet been imported into the user's Google Apps Script project.
-- The user's actual WordPress token, feed-provider keys, Gemini quota, optional OpenAI image key, Sheets permissions, and Telegram chat ID have not been exercised from their Google account.
-- WordPress media upload, draft creation, Telegram delivery, and a complete pipeline run still require one manual execution after import.
+- The modified Apps Script still has to be imported into the user's Google Apps Script project after each code update.
+- The user subsequently reported that the WordPress token and Telegram bot token tests passed; the private Script Properties were not inspected directly.
+- WordPress media upload, public post creation, channel permission verification and Telegram broadcast still require a controlled manual pipeline run after import.
 
 A GitHub commit or static syntax parse is not proof of a successful end-to-end newsroom run.
+
+
+## Public publishing and Telegram channel broadcast update — 21 December 2026
+
+- WordPress post status is now publish, not draft. The API response must include a post ID and explicitly report status=publish; otherwise the candidate loop stops with WP_POST_RESULT_UNCERTAIN to avoid creating a second post.
+- Existing DRAFT_CREATED log rows remain part of deduplication, so stories already drafted by the earlier version are not automatically republished by the new version.
+- Telegram public broadcast uses a separate TELEGRAM_CHANNEL_ID property. The previous TELEGRAM_CHAT_ID is not reused, to avoid sending a public broadcast to a private operator chat.
+- testTelegramBroadcast() verifies the bot, channel type, channel membership and posting permission using read-only Telegram methods. It sends no message.
+- After WordPress confirms publication, the bot sends the title, summary, category, published permalink and original publisher source link to the configured channel. Channel failure does not cause another WordPress post.
+- Automatic scheduling remains disabled until startAutoRun() is explicitly run. A manual runNewsPipeline() now publishes one public post.
+- The homepage redesign adds quick actions, story sharing, refresh control, mobile bottom navigation and a back-to-top button. The reporting policy is explicit that generated reports are AI-assisted and the automated number checks are not independent fact verification.
+- Important: a successful token test is not a live publish/broadcast test. The owner must configure TELEGRAM_CHANNEL_ID, import this full Apps Script file, run testTelegramBroadcast() and then perform one controlled manual run. Automatic publication means content becomes public without a separate human approval action.
