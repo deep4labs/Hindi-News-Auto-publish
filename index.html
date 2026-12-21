@@ -132,6 +132,21 @@ button{cursor:pointer}
 .load-button{border:1px solid var(--navy);border-radius:6px;background:transparent;color:var(--navy);padding:10px 18px;font-size:12px;font-weight:800}
 [data-theme="dark"] .load-button{color:#e7c98f;border-color:#e7c98f}
 .load-button:hover{background:var(--navy);color:white}
+.quick-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:-2px 0 20px}
+.action-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 15px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:800;transition:transform .15s ease,background .15s ease,border-color .15s ease}
+.action-button:hover{transform:translateY(-1px);border-color:var(--gold)}
+.action-primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.action-primary:hover{background:var(--navy-2);color:#fff}
+.action-accent{background:#f1e4c9;border-color:#e4d1aa;color:#3c2e17}
+.action-button:disabled{opacity:.62;cursor:wait;transform:none}
+.card-actions{display:flex;align-items:center;gap:10px}
+.card-share{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:6px;padding:5px 9px;font-size:10px;font-weight:800}
+.card-share:hover{border-color:var(--gold);background:var(--soft)}
+.mobile-dock{display:none}
+.back-top{position:fixed;right:20px;bottom:20px;z-index:40;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--navy);color:#fff;font-size:20px;font-weight:800;box-shadow:var(--shadow);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease,visibility .18s ease}
+.back-top.is-visible{opacity:1;visibility:visible;transform:translateY(0)}
+.site-toast{position:fixed;left:50%;bottom:24px;z-index:60;transform:translate(-50%,12px);padding:10px 15px;border-radius:8px;background:var(--navy);color:#fff;font-size:12px;font-weight:700;box-shadow:var(--shadow);opacity:0;visibility:hidden;transition:all .18s ease;max-width:calc(100vw - 28px);text-align:center}
+.site-toast.is-visible{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .empty-state{grid-column:1/-1;background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--muted);font-size:13px}
 .footer{background:#0a1a29;color:#dbe4eb;padding:30px 0 15px}
 .footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:26px}
@@ -207,6 +222,16 @@ button{cursor:pointer}
  .filter{padding:7px 10px;font-size:10px}
  .footer-grid{grid-template-columns:1fr;gap:14px}
  .footer-bottom{flex-direction:column;gap:5px}
+ .quick-actions{gap:7px;margin-bottom:16px}
+ .action-button{min-height:40px;padding:8px 11px;font-size:11px}
+ .card-actions{gap:7px}
+ .mobile-dock{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -8px 22px rgba(16,38,61,.10)}
+ .mobile-dock a,.mobile-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:46px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:18px;font-weight:800}
+ .mobile-dock span{font-size:10px;font-weight:700}
+ .mobile-dock a:hover,.mobile-dock button:hover{background:var(--soft)}
+ .back-top{right:14px;bottom:calc(76px + env(safe-area-inset-bottom))}
+ .site-toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){
  html{scroll-behavior:auto}
@@ -263,6 +288,12 @@ button{cursor:pointer}
   <div><div class="kicker">अGyan360 हिंदी न्यूज़रूम</div><h1>आज की प्रमुख खबरें और उपयोगी रिपोर्ट</h1></div>
   <div class="feed-status" id="feedStatus" role="status">WordPress से खबरें लाई जा रही हैं…</div>
  </div>
+ <nav class="quick-actions" aria-label="त्वरित काम">
+  <a class="action-button action-primary" href="#latest">ताज़ा खबरें पढ़ें <span aria-hidden="true">↓</span></a>
+  <a class="action-button action-accent" href="fact-check.html">Fact Check खोलें <span aria-hidden="true">↗</span></a>
+  <button class="action-button" type="button" id="shareSiteBtn" data-share-site>वेबसाइट शेयर करें</button>
+  <button class="action-button" type="button" id="refreshBtn">खबरें अपडेट करें ↻</button>
+ </nav>
  <section class="feature-layout" id="featureLayout" aria-label="प्रमुख खबरें">
   <div class="empty-state">प्रमुख खबरें लोड हो रही हैं…</div>
  </section>
@@ -299,8 +330,9 @@ button{cursor:pointer}
     <div class="editor-note"><p>यह सुविधा पुराने प्रकाशित fact-checks खोजती है। कोई मेल न मिलना, दावे के सही या गलत होने का प्रमाण नहीं है।</p></div>
    </section>
    <section class="sidebar-card">
-    <h2>हमारी संपादकीय प्रक्रिया</h2>
-    <p>Automation से तैयार सामग्री सीधे प्रकाशित नहीं होती। खबरें WordPress Draft में आती हैं और संपादकीय समीक्षा के बाद ही प्रकाशित की जानी चाहिए।</p>
+    <h2>हमारी रिपोर्टिंग नीति</h2>
+    <p>अGyan360 पर खबरें AI-सहायता से तैयार होती हैं। रिपोर्ट मूल publisher source पर आधारित होती हैं और स्रोत का लिंक दिया जाता है। संख्याओं व संदर्भ की स्वचालित जाँच के बावजूद स्वतंत्र सत्यापन की गारंटी नहीं है। महत्वपूर्ण खबरों में मूल स्रोत अवश्य पढ़ें।</p>
+    <div class="topic-list"><a class="topic-pill" href="mailto:agyan24x7@gmail.com">सुधार / सुझाव भेजें</a></div>
    </section>
   </aside>
  </main>
@@ -315,6 +347,14 @@ button{cursor:pointer}
   <div class="footer-bottom"><span>© <span id="year"></span> अGyan360. सर्वाधिकार सुरक्षित।</span><span>हिंदी न्यूज़रूम · Facts first</span></div>
  </div>
 </footer>
+<nav class="mobile-dock" aria-label="मोबाइल त्वरित नेविगेशन">
+ <a href="./" aria-label="होम">⌂<span>होम</span></a>
+ <a href="#latest" aria-label="ताज़ा खबरें">▤<span>खबरें</span></a>
+ <a href="fact-check.html" aria-label="Fact Check">✓<span>Fact Check</span></a>
+ <button type="button" data-share-site aria-label="वेबसाइट शेयर करें">↗<span>शेयर</span></button>
+</nav>
+<button type="button" class="back-top" id="backToTop" aria-label="पेज के ऊपर जाएँ" title="ऊपर जाएँ">↑</button>
+<div class="site-toast" id="siteToast" role="status" aria-live="polite"></div>
 <script>
 "use strict";
 const API="https://public-api.wordpress.com/rest/v1.1/sites/agyan360.wordpress.com/posts/?number=60&order_by=date&order=DESC&pretty=1";
@@ -392,7 +432,8 @@ function storyCard(post){
   '<div class="card-body"><div class="card-top"><span class="card-category">'+esc(groupLabel(post))+'</span></div>'+
   '<h3><a href="'+esc(safeUrl(post.URL))+'" target="_blank" rel="noopener noreferrer">'+esc(title)+'</a></h3>'+
   '<p>'+esc(excerptOf(post))+'</p><div class="card-bottom"><time datetime="'+esc(post.date||"")+'">'+esc(dateLabel(post.date))+'</time>'+
-  '<a href="'+esc(safeUrl(post.URL))+'" target="_blank" rel="noopener noreferrer">पूरी खबर ↗</a></div></div></article>';
+  '<div class="card-actions"><a href="'+esc(safeUrl(post.URL))+'" target="_blank" rel="noopener noreferrer">पूरी खबर ↗</a>'+
+  '<button class="card-share" type="button" data-share-story data-share-title="'+esc(title)+'" data-share-url="'+esc(safeUrl(post.URL))+'">शेयर</button></div></div></div></article>';
 }
 function miniStory(post){
  return '<article class="mini-story">'+mediaMarkup(post,"mini-media")+
@@ -473,6 +514,8 @@ function render(){
 async function load({silent=false}={}){
  if(state.loading)return;
  state.loading=true;
+ const refreshButton=$("#refreshBtn");
+ if(refreshButton&&!silent){refreshButton.disabled=true;refreshButton.textContent="अपडेट हो रहा है…"}
  try{
   const response=await fetch(API+"&_refresh="+Date.now(),{cache:"no-store",credentials:"omit"});
   if(!response.ok)throw new Error("WordPress feed HTTP "+response.status);
@@ -491,7 +534,10 @@ async function load({silent=false}={}){
    $("#resultCount").textContent="Feed unavailable";
   }
   console.error("Agyan360 news feed:",error);
- }finally{state.loading=false}
+ }finally{
+  state.loading=false;
+  if(refreshButton&&!silent){refreshButton.disabled=false;refreshButton.textContent="खबरें अपडेट करें ↻"}
+ }
 }
 $("#filters").addEventListener("click",event=>{
  const button=event.target.closest("[data-topic]");
@@ -590,12 +636,63 @@ async function loadMoreStories(){
  }
 }
 $("#loadMore").addEventListener("click",loadMoreStories);
+$("#refreshBtn").addEventListener("click",()=>load());
+function showToast(message){
+ const toast=$("#siteToast");
+ toast.textContent=message;
+ toast.classList.add("is-visible");
+ clearTimeout(showToast.timer);
+ showToast.timer=setTimeout(()=>toast.classList.remove("is-visible"),2600);
+}
+function copyShareText(text){
+ const area=document.createElement("textarea");
+ area.value=text;area.setAttribute("readonly","");
+ area.style.position="fixed";area.style.opacity="0";
+ document.body.appendChild(area);area.select();
+ let copied=false;
+ try{copied=document.execCommand("copy")}catch(_){}
+ area.remove();
+ return copied;
+}
+async function shareContent(title,url){
+ const shareUrl=safeUrl(url);
+ if(shareUrl==="#"){showToast("इस लिंक को शेयर नहीं किया जा सका।");return}
+ const data={title:title||"अGyan360",text:"अGyan360 पर पढ़ें",url:shareUrl};
+ if(navigator.share){
+  try{await navigator.share(data);return}
+  catch(error){if(error&&error.name==="AbortError")return}
+ }
+ const textToCopy=(data.title+" — "+data.url).trim();
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(textToCopy);showToast("लिंक कॉपी हो गया।")}
+  else if(copyShareText(textToCopy)){showToast("लिंक कॉपी हो गया।")}
+  else{showToast("लिंक कॉपी नहीं हो सका।")}
+ }catch(_){
+  if(copyShareText(textToCopy))showToast("लिंक कॉपी हो गया।");
+  else showToast("लिंक कॉपी नहीं हो सका।");
+ }
+}
+document.addEventListener("click",event=>{
+ const storyButton=event.target.closest("[data-share-story]");
+ if(storyButton){shareContent(storyButton.dataset.shareTitle,storyButton.dataset.shareUrl);return}
+ const siteButton=event.target.closest("[data-share-site]");
+ if(siteButton)shareContent("अGyan360 | हिंदी में Tech, AI और उपयोगी खबरें",location.origin+location.pathname);
+});
+$("#backToTop").addEventListener("click",()=>window.scrollTo({top:0,behavior:"smooth"}));
+function updateBackToTop(){ $("#backToTop").classList.toggle("is-visible",window.scrollY>420) }
+window.addEventListener("scroll",updateBackToTop,{passive:true});
 $("#themeBtn").addEventListener("click",()=>{
  const next=document.documentElement.dataset.theme==="dark"?"light":"dark";
  document.documentElement.dataset.theme=next;
+ $("#themeBtn").setAttribute("aria-pressed",String(next==="dark"));
  try{localStorage.setItem("agyan360-theme",next)}catch(_){}
 });
-try{if(localStorage.getItem("agyan360-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(_){}
+try{
+ if(localStorage.getItem("agyan360-theme")==="dark"){
+  document.documentElement.dataset.theme="dark";
+  $("#themeBtn").setAttribute("aria-pressed","true");
+ }
+}catch(_){}
 $("#today").textContent=new Date().toLocaleDateString("hi-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 $("#year").textContent=new Date().getFullYear();
 load();
