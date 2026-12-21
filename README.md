@@ -1,63 +1,32 @@
-# अGyan360 News
+# अGyan360 Newsroom
 
-Free-first Hindi newsroom frontend for WordPress.com site agyan360.wordpress.com. Supports AI explainers, main hard news and live updates.
+Agyan360 Hindi newsroom automation uses Google Apps Script and a small Node API hosted on Render.
 
-## Live components
+## Pipeline
 
-- Render Static Site: https://agyan360.onrender.com
-- WordPress public REST feed integration, category filters, search and dark mode.
-- Breaking News strip links to the newest published WordPress story.
-- Homepage editorial-policy panel and navigation item have been removed as requested.
-- Featured images are shown from the WordPress post featured_image field. The frontend displays a neutral fallback when a post has no image.
-- Dedicated Fact Check page: https://agyan360.onrender.com/fact-check.html
-- Fact Check API service: https://agyan360-factcheck-api.onrender.com
+RSS discovery → Hindi article generation → Gemini image generation → WordPress **Draft** → Google Sheets log → Telegram notification.
 
-## Fact Check scope and configuration
+- Text provider order: Groq → Gemini → OpenRouter.
+- RSS requests retry with backoff and include additional AI publisher feeds.
+- Generated articles must be fact-limited to the supplied RSS data; thin or unsupported stories should be rejected.
+- WordPress posts are always created with status draft. Nothing is auto-published.
+- Podcast/audio generation is disabled and removed from the newsroom workflow.
+- Duplicate checks use normalized source URLs and RSS titles.
+- Apps Script schedules the next run with after(80 * 60 * 1000); Apps Script treats this as a minimum delay, so exact wall-clock timing can drift.
 
-The Fact Check page accepts text claims, image files, video files and a social-post/page URL plus the exact claim. Gemini extracts claims from media. The API searches previously published ClaimReview records using Google's Fact Check Tools API and displays the original publisher, rating, date and report link.
+## Source files
 
-Important limits:
-- A publisher's rating is not an Agyan360 verdict.
-- No matching report does not mean that a claim is true or false.
-- This is a lookup of already-published fact checks, not yet a newsroom system that independently cross-verifies each incoming news article against multiple primary sources.
-- Render API environment variables still need to be configured: GEMINI_API_KEY and GOOGLE_FACT_CHECK_API_KEY.
-- The browser never receives these API keys.
+- Apps Script: apps-script/Agyan360_Newsroom_Autopilot.gs
+- Render API: api/server.js
+- Render API setup: api/README.md
+- Operational status: NEWSROOM_AUTOMATION_STATUS.md
 
-## News image generation and podcast status\n\n- Protected image API tries Gemini image generation first, then OpenAI Image API when `OPENAI_API_KEY` is configured.\n- Apps Script uploads the returned image to WordPress and attaches it as the featured image. If all image providers fail, the article draft can still be created without an image.\n- Protected podcast API uses Google Cloud Text-to-Speech to create Hindi MP3 audio. Apps Script uploads the MP3 to WordPress and embeds an audio player plus download link in the article draft.\n- Render secrets used by image generation: `GEMINI_API_KEY`, optional `OPENAI_API_KEY` fallback, and `AGYAN360_AUTOMATION_TOKEN`.\n\n## AI news media workflow
+GitHub commits do not automatically update the separate Google Apps Script project. Copy/import the reviewed Apps Script source into the actual Apps Script editor.
 
-The current repository contains the protected image and podcast APIs plus the updated Apps Script caller:
-- News image generation tries Gemini first and OpenAI second when configured.
-- Podcast MP3 generation uses Google Cloud Text-to-Speech and uploads the audio to WordPress.
-- Apps Script embeds an audio player and MP3 download link into each draft when audio generation succeeds.
-- The Apps Script file in GitHub still must be copied into the actual Google Apps Script project; a GitHub commit does not update that project automatically.
+## Security
 
-Configuration and setup steps are in `api/README.md` and `NEWSROOM_AUTOMATION_STATUS.md`.
+Never commit API keys, WordPress OAuth secrets, access tokens, Telegram bot tokens, or the shared image-API token. Rotate any credentials previously exposed. Configure secrets only in Apps Script Project Settings or Render Environment.
 
-## Render API service
+## Verification status
 
-The API is a separate lightweight Node service:
-- Root directory: api
-- Build command: npm install
-- Start command: npm start
-- Health check: /healthz
-- Plan: Free
-- Region: Singapore
-
-See api/README.md for endpoints and configuration.
-
-## Still pending
-
-- Import the updated Apps Script source into the actual Apps Script project, configure Render/Script Properties, and run an end-to-end image + audio test.
-- Implement the newsroom fact-verification workflow for incoming articles, including source collection, claim extraction, independent source comparison, evidence logging and a publish gate.
-- True Most Read analytics, NewsArticle metadata, sitemap automation and other editorial operations.
-- The existing n8n workflow export is a prior inactive workflow and is not the live Apps Script automation.
-
-## Editorial safety
-
-Google News RSS is used for story discovery only. RSS titles and snippets are not sufficient evidence for a long-form news report. Do not invent missing facts, quotes, figures or background. Attribute and link source publications, and write original summaries rather than reproducing full copyrighted articles.
-
-
-## Latest combined newsroom source
-- Apps Script: `apps-script/Agyan360_Newsroom_Autopilot.gs` (combined AI + Hard/Live News, AI image generation, WordPress publish, Sheets log, optional Telegram).
-- Full current scope and deployment checklist: `NEWSROOM_AUTOMATION_STATUS.md`.
-- The Apps Script source still needs to be copied/imported into the live Google Apps Script project, Script Properties configured, and end-to-end run tested. The latest code supports Gemini → OpenAI image failover and Google Cloud TTS podcast generation, but Render secrets and the actual Apps Script deployment still need configuration and end-to-end verification.
+The repair branch contains source changes and static syntax parsing was performed. Live OAuth, WordPress media/post creation, AI provider calls, Sheets writes, and Telegram delivery still require the owner's credentials and an end-to-end run.
