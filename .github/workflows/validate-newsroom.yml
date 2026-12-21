@@ -40,6 +40,8 @@ jobs:
           assert.ok(homepage.includes('--gold-text:#77551f'), 'small editorial labels must use accessible contrast');
           assert.ok(homepage.includes('--muted:#5b6876'), 'muted text must remain legible on the paper background');
           assert.ok(homepage.includes('async function loadMoreStories()'), 'homepage must fetch later WordPress pages');
+          assert.ok(homepage.includes('function searchStories(query)'), 'homepage search must query the WordPress archive');
+          assert.ok(homepage.includes('&search='), 'homepage search must use the WordPress search parameter');
           assert.ok(homepage.includes('aria-label="मुख्य नेविगेशन"'));
           assert.ok(homepage.includes('function attachImageFallbacks(root)'));
           assert.ok(!homepage.includes('mostReadList'), 'Do not show a fake Most Read module');
