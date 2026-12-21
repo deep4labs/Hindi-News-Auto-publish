@@ -1,7 +1,7 @@
 // Agyan360 Newsroom automation (Google Apps Script; no n8n). RSS -> Groq original Hindi story -> Gemini image API -> WP post -> Sheets log -> Telegram.
 // AI text failover order: Groq primary -> Gemini 3.8 Flash -> OpenRouter (set OPENROUTER_MODEL to a currently available free model). Providers without keys are skipped. Add Script Properties: GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY, OPENROUTER_MODEL, WP_ACCESS_TOKEN, WP_SITE, SHEET_ID, AGYAN360_API_URL, AGYAN360_AUTOMATION_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Categories deliberately exclude National/International.
 // Save this file in your actual Apps Script project, run setup(), authorize, then manually run runNewsPipeline() to test. GitHub commit alone doesn't deploy/activate.
-const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'draft',imageRequired:false,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','Entertainment','Film & TV Reviews','Gaming','Game Reviews','Product Reviews','Consumer Tech Reviews','How-To Guides','Science & Explainers'],feeds:[['AI_NEWS','https://news.google.com/rss/search?q=(AI+tools+OR+ChatGPT+OR+Claude+OR+Gemini+OR+AI+agents+OR+AI+automation+OR+AI+jobs+OR+AI+skills+OR+prompt+engineering+OR+generative+AI+OR+AI+research+OR+AI+models+OR+AI+startups+OR+AI+business)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_HOWTO','https://news.google.com/rss/search?q=(AI+how+to+OR+AI+tutorial+OR+AI+guide+OR+AI+workflow+OR+AI+productivity+tips)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_TOOLS','https://news.google.com/rss/search?q=(new+AI+tool+OR+AI+tool+review+OR+AI+app+OR+AI+software+release)&hl=en-IN&gl=IN&ceid=IN:en'],['TECH_NEWS','https://news.google.com/rss/search?q=(technology+news+OR+science+technology+OR+consumer+technology)&hl=en-IN&gl=IN&ceid=IN:en'],['ENTERTAINMENT','https://news.google.com/rss/search?q=(film+review+OR+TV+series+review+OR+entertainment+news)&hl=en-IN&gl=IN&ceid=IN:en'],['GAMING','https://news.google.com/rss/search?q=(video+game+review+OR+gaming+news+OR+game+release)&hl=en-IN&gl=IN&ceid=IN:en'],['PRODUCT_REVIEWS','https://news.google.com/rss/search?q=(product+review+OR+smartphone+review+OR+gadget+review+OR+consumer+electronics+review)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_BACKUP_OPENAI','https://openai.com/news/rss.xml'],['AI_BACKUP_GOOGLE','https://blog.google/technology/ai/rss/'],['AI_BACKUP_HF','https://huggingface.co/blog/feed.xml']]}
+const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'draft',imageRequired:false,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','Entertainment','Film & TV Reviews','Gaming','Game Reviews','Product Reviews','Consumer Tech Reviews','How-To Guides','Science & Explainers'],feeds:[['AI_NEWS','https://news.google.com/rss/search?q=(AI+tools+OR+ChatGPT+OR+Claude+OR+Gemini+OR+AI+agents+OR+AI+automation+OR+AI+jobs+OR+AI+skills+OR+prompt+engineering+OR+generative+AI+OR+AI+research+OR+AI+models+OR+AI+startups+OR+AI+business)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_HOWTO','https://news.google.com/rss/search?q=(AI+how+to+OR+AI+tutorial+OR+AI+guide+OR+AI+workflow+OR+AI+productivity+tips)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_TOOLS','https://news.google.com/rss/search?q=(new+AI+tool+OR+AI+tool+review+OR+AI+app+OR+AI+software+release)&hl=en-IN&gl=IN&ceid=IN:en'],['TECH_NEWS','https://news.google.com/rss/search?q=(technology+news+OR+science+technology+OR+consumer+technology)&hl=en-IN&gl=IN&ceid=IN:en'],['ENTERTAINMENT','https://news.google.com/rss/search?q=(film+review+OR+TV+series+review+OR+entertainment+news)&hl=en-IN&gl=IN&ceid=IN:en'],['GAMING','https://news.google.com/rss/search?q=(video+game+review+OR+gaming+news+OR+game+release)&hl=en-IN&gl=IN&ceid=IN:en'],['PRODUCT_REVIEWS','https://news.google.com/rss/search?q=(product+review+OR+smartphone+review+OR+gadget+review+OR+consumer+electronics+review)&hl=en-IN&gl=IN&ceid=IN:en'],['AI_BACKUP_OPENAI','https://openai.com/news/rss.xml'],['AI_BACKUP_GOOGLE','https://blog.google/technology/ai/rss/'],['AI_BACKUP_HF','https://huggingface.co/blog/feed.xml'],['TECH_DIRECT_VERGE_AI','https://www.theverge.com/rss/ai-artificial-intelligence/index.xml'],['TECH_DIRECT_ARSTECH','https://feeds.arstechnica.com/arstechnica/index'],['TECH_DIRECT_TECHCRUNCH','https://techcrunch.com/feed/'],['TECH_DIRECT_BBC','https://feeds.bbci.co.uk/news/technology/rss.xml'],['TECH_DIRECT_ENGADGET','https://www.engadget.com/rss.xml'],['ENTERTAINMENT_VARIETY','https://variety.com/feed/'],['ENTERTAINMENT_THR','https://www.hollywoodreporter.com/feed/'],['GAMING_PCGAMER','https://www.pcgamer.com/rss/'],['GAMING_IGN','https://www.ign.com/rss/v2/articles/feed']]}
 const H=['Time','Status','Feed','RSS Title','Source URL','Article','Category','WP ID','WP URL','Image ID','Notes'];
 function setup() {
   const p = PropertiesService.getScriptProperties();
@@ -71,13 +71,18 @@ function runNewsPipeline(){
       }
     });
 
-    all.sort(function(a,b) { return new Date(b.date || 0) - new Date(a.date || 0); });
+    all.sort(function(a,b) {
+      const aGoogle = googleNewsArticleId(a.link) ? 1 : 0;
+      const bGoogle = googleNewsArticleId(b.link) ? 1 : 0;
+      if (aGoogle !== bGoogle) return aGoogle - bGoogle;
+      return new Date(b.date || 0) - new Date(a.date || 0);
+    });
     if (!all.length) {
       log('NO_ITEMS','','','','','','','','','No candidates accepted. Review the FEED_SCAN rows immediately above for per-feed counts, and FEED_ERROR rows for fetch failures.');
       return;
     }
 
-    for (let i = 0; i < Math.min(all.length, 6); i++) {
+    for (let i = 0; i < Math.min(all.length, 10); i++) {
       const item = all[i];
       try {
         const story = fetchPublisherArticle(item);
@@ -211,7 +216,16 @@ function publisherNameForFeed(feedCode) {
   const names = {
     AI_BACKUP_OPENAI: 'OpenAI',
     AI_BACKUP_GOOGLE: 'Google',
-    AI_BACKUP_HF: 'Hugging Face'
+    AI_BACKUP_HF: 'Hugging Face',
+    TECH_DIRECT_VERGE_AI: 'The Verge',
+    TECH_DIRECT_ARSTECH: 'Ars Technica',
+    TECH_DIRECT_TECHCRUNCH: 'TechCrunch',
+    TECH_DIRECT_BBC: 'BBC News',
+    TECH_DIRECT_ENGADGET: 'Engadget',
+    ENTERTAINMENT_VARIETY: 'Variety',
+    ENTERTAINMENT_THR: 'The Hollywood Reporter',
+    GAMING_PCGAMER: 'PC Gamer',
+    GAMING_IGN: 'IGN'
   };
   return names[feedCode] || '';
 }
@@ -244,6 +258,23 @@ function isEligibleStory(item) {
   return sourceEligibilityReason(item) === '';
 }
 
+function googleNewsCooldownActive() {
+  const until = Number(PropertiesService.getScriptProperties()
+    .getProperty('GOOGLE_NEWS_COOLDOWN_UNTIL') || 0);
+  return until > Date.now();
+}
+
+function setGoogleNewsCooldown(minutes) {
+  const duration = Math.max(5, Number(minutes) || 30);
+  const until = Date.now() + duration * 60 * 1000;
+  PropertiesService.getScriptProperties()
+    .setProperty('GOOGLE_NEWS_COOLDOWN_UNTIL', String(until));
+}
+
+function clearGoogleNewsCooldown() {
+  PropertiesService.getScriptProperties().deleteProperty('GOOGLE_NEWS_COOLDOWN_UNTIL');
+}
+
 function googleNewsArticleId(url) {
   const match = String(url || '').match(/^https?:\/\/news\.google\.com\/(?:rss\/)?articles\/([\w-]+)/i);
   return match ? match[1] : '';
@@ -265,6 +296,10 @@ function resolveGoogleNewsArticleUrl(url) {
     muteHttpExceptions: true,
     timeoutSeconds: 25
   });
+  if (pageResponse.getResponseCode() === 429) {
+    setGoogleNewsCooldown(30);
+    throw Error('Google News resolver HTTP 429; resolver paused for 30 minutes.');
+  }
   if (pageResponse.getResponseCode() < 200 || pageResponse.getResponseCode() > 299) {
     throw Error('Google News resolver page HTTP ' + pageResponse.getResponseCode());
   }
@@ -299,6 +334,10 @@ function resolveGoogleNewsArticleUrl(url) {
       timeoutSeconds: 25
     }
   );
+  if (batchResponse.getResponseCode() === 429) {
+    setGoogleNewsCooldown(30);
+    throw Error('Google News resolver HTTP 429; resolver paused for 30 minutes.');
+  }
   if (batchResponse.getResponseCode() < 200 || batchResponse.getResponseCode() > 299) {
     throw Error('Google News URL resolution HTTP ' + batchResponse.getResponseCode());
   }
@@ -422,7 +461,13 @@ function publisherHost(url) {
 function fetchPublisherArticle(item) {
   const googleNewsUrl = item.link;
   try {
+    if (googleNewsArticleId(googleNewsUrl) && googleNewsCooldownActive()) {
+      log('ARTICLE_FETCH_SKIP', item.ft, item.title, googleNewsUrl, '', '', '', '', '',
+        'Google News resolver is on cooldown; direct publisher feeds remain enabled.');
+      return null;
+    }
     const publisherArticleUrl = resolveGoogleNewsArticleUrl(googleNewsUrl);
+    if (googleNewsArticleId(googleNewsUrl)) clearGoogleNewsCooldown();
     const host = publisherHost(publisherArticleUrl);
     if (!host) throw Error('Resolved publisher URL is invalid.');
     const blockedHosts = [
