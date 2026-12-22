@@ -258,34 +258,6 @@ async function generateImage(body) {
   throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
 }
 
-async function runCloudflareImageSelfTest() {
-  if (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN) {
-    throw new Error("Cloudflare account ID or API token is missing.");
-  }
-  const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
-    encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/run/" + CLOUDFLARE_IMAGE_MODEL;
-  const prompt = "Create a simple editorial illustration of a modern Indian newsroom, journalists at computers, warm natural light, no text, no logos.";
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Authorization": "Bearer " + CLOUDFLARE_API_TOKEN,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ prompt: prompt, steps: 4 }),
-    signal: AbortSignal.timeout(120000)
-  });
-  const data = await response.json().catch(function () { return {}; });
-  if (!response.ok || data.success === false) {
-    const detail = data.errors && data.errors[0] && data.errors[0].message;
-    throw new Error("HTTP " + response.status + ": " + (detail || "Cloudflare image request failed."));
-  }
-  const image = data.result && data.result.image;
-  if (typeof image !== "string" || image.length < 1000) {
-    throw new Error("Cloudflare response did not contain a valid base64 image.");
-  }
-  console.log("CLOUDFLARE_IMAGE_SELF_TEST_OK", "model=" + CLOUDFLARE_IMAGE_MODEL, "base64Chars=" + image.length);
-}
-
 function oauthPage(res, code, html) {
   res.writeHead(code, {
     "Content-Type": "text/html; charset=utf-8",
@@ -455,12 +427,6 @@ const app = http.createServer(async function (req, res) {
 if (require.main === module) {
   app.listen(PORT, "0.0.0.0", function () {
     console.log("Agyan360 API listening on " + PORT);
-    if (process.env.CLOUDFLARE_IMAGE_SELF_TEST === "true") {
-      console.log("CLOUDFLARE_IMAGE_SELF_TEST_STARTED");
-      runCloudflareImageSelfTest().catch(function (err) {
-        console.error("CLOUDFLARE_IMAGE_SELF_TEST_FAILED", String(err && err.message || err).slice(0, 240));
-      });
-    }
   });
 }
 
