@@ -347,8 +347,49 @@ jobs:
           assert.ok(source.includes('AI_LOW_VALUE_TERMS'));
           assert.ok(source.includes('function editorialDiversityBonus_(item)'));
           assert.ok(source.includes('dailyPublishedTotal_() >= C.dailyTarget'));
-          assert.ok(source.includes('dailyTarget:18'));
-          assert.ok(source.includes('editorialPriority_(item) < 45'));
+          assert.ok(source.includes('dailyTarget:5'));
+          assert.ok(source.includes('EDITORIAL_MIN_SCORE = 70'));
+          assert.ok(source.includes('EDITORIAL_MAX_AGE_HOURS = 48'));
+          assert.ok(source.includes('function editorialFreshnessReason_(item)'));
+          assert.ok(source.includes('function editorialSourceScore_(item)'));
+          assert.ok(source.includes('function editorialCompany_(item)'));
+
+          const editorialProbe = new Function(source +
+            '\\nreturn { sourceEligibilityReason, editorialPriority_ };'
+          )();
+          const recentEditorialItem = {
+            title: 'Anthropic announces major AI model research breakthrough and safety restrictions',
+            summary: 'Official research findings on model safety, new capabilities and real-world deployment. '.repeat(5),
+            date: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+            author: 'Reuters',
+            publisherUrl: 'https://www.reuters.com/technology/ai-story',
+            ft: 'AI_NEWS'
+          };
+          assert.equal(editorialProbe.sourceEligibilityReason(recentEditorialItem), '',
+            'a fresh, high-impact, credible AI story should pass');
+          const staleEditorialItem = { ...recentEditorialItem, date: new Date(Date.now() - 50 * 60 * 60 * 1000).toISOString() };
+          assert.match(editorialProbe.sourceEligibilityReason(staleEditorialItem), /48-hour/,
+            'stories older than 48 hours must be rejected');
+          const undatedEditorialItem = { ...recentEditorialItem, date: '' };
+          assert.match(editorialProbe.sourceEligibilityReason(undatedEditorialItem), /date missing/,
+            'undated stories must be rejected');
+          const reserveEditorialItem = {
+            ...recentEditorialItem,
+            title: 'Anthropic forecast: revenue and business impact of its new AI model',
+            summary: 'A reported forecast and analysis of business impact, model adoption and revenue. '.repeat(5),
+            date: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString()
+          };
+          assert.equal(editorialProbe.sourceEligibilityReason(reserveEditorialItem), '',
+            'a very high-importance item may pass in the 24–48-hour reserve window');
+          const noveltyEditorialItem = {
+            ...recentEditorialItem,
+            title: 'OpenAI AI model virtual wedding shutdown',
+            summary: 'A novelty story about an AI model and a virtual wedding.',
+            author: 'Brave New Coin',
+            publisherUrl: 'https://bravenewcoin.com/story'
+          };
+          assert.match(editorialProbe.sourceEligibilityReason(noveltyEditorialItem), /score below minimum/,
+            'novelty hooks without substantive safety evidence must not pass');
           assert.ok(source.includes('Invalid or missing editorial_angle.'));
           assert.ok(source.includes("telegramChannel:'@agyan360'"));
           assert.ok(!source.includes("['ENTERTAINMENT_VARIETY','https://variety.com/feed/']"), 'AI newsroom should not include entertainment feeds');
