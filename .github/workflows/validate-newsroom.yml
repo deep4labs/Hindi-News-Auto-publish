@@ -263,10 +263,10 @@ jobs:
             if (goodNumbers.length) throw new Error('Supported source numbers were incorrectly rejected.');
 
             const evidence = {
-              title: 'A sufficiently long publisher test headline',
+              title: 'Anthropic announces major AI model research breakthrough and safety restrictions',
               link: 'https://publisher.example/story',
               publisherUrl: 'https://publisher.example/story',
-              author: 'Publisher Example',
+              author: 'Reuters',
               publisherArticleText: 'Publisher article evidence with sufficient detail for validating the generated Hindi draft. '.repeat(12),
               publisherArticleTitle: 'Test publisher article',
               publisherArticleDate: '',
