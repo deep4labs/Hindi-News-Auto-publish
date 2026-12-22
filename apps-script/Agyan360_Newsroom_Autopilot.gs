@@ -1023,7 +1023,7 @@ function fetchAiProviderWithRetry_(provider) {
     }
     if (attempt < 2) {
       const body = response.getContentText() || '';
-      const match = body.match(/try again in ([0-9]+(?:\\.[0-9]+)?)s/i);
+      const match = body.match(/try again in ([0-9]+(?:\.[0-9]+)?)s/i);
       const suggestedSeconds = match ? Number(match[1]) : (code === 429 ? 8 : 5);
       const waitMs = Math.min(15000, Math.max(4000, Math.ceil(suggestedSeconds * 1000) + 1000));
       Logger.log('AI_PROVIDER_RETRY ' + provider.name + ' HTTP ' + code +
