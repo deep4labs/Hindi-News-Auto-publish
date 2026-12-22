@@ -1,7 +1,7 @@
 // Agyan360 Newsroom automation (Google Apps Script; no n8n). RSS -> Groq original Hindi story -> Gemini image API -> WP post -> Sheets log -> Telegram.
 // AI text failover order: Groq primary -> Gemini 3.8 Flash -> OpenRouter (set OPENROUTER_MODEL to a currently available free model). Providers without keys are skipped. Add Script Properties: GROQ_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY, OPENROUTER_MODEL, WP_ACCESS_TOKEN, WP_SITE, SHEET_ID, AGYAN360_API_URL, AGYAN360_AUTOMATION_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID. TELEGRAM_CHANNEL_ID must be a channel username (@name) or private channel ID (-100…). Categories deliberately exclude National/International.
 // Save this file in your actual Apps Script project, run setup(), authorize, then manually run runNewsPipeline() to test. GitHub commit alone doesn't deploy/activate.
-const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'publish',telegramChannel:'@agyan360',dailyTarget:18,galleryTarget:25,galleryBatch:2,imageRequired:true,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','AI for Work','AI for Students & Kids','AI for Home & Family','AI for Seniors','AI for Creators','AI for Small Business','AI Safety & Privacy','AI Health & Accessibility','How-To Guides','Science & Explainers'],feeds:[
+const C={site:'agyan360.wordpress.com',wp:'https://public-api.wordpress.com/rest/v1.1/sites/',groq:'https://api.groq.com/openai/v1/chat/completions',model:'openai/gpt-oss-120b',imageApi:'https://agyan360-factcheck-api.onrender.com',mins:80,status:'publish',telegramChannel:'@agyan360',dailyTarget:5,galleryTarget:25,galleryBatch:2,imageRequired:true,cats:['News','Technology','AI News','AI Tools','AI How-To','AI Tutorials','AI Hacks & Tips','AI Comparisons','AI Explainers','AI Research','AI Models & Releases','AI Agents','AI Automation','AI Business & Economy','AI Careers & Jobs','AI Education','AI Startups','AI Success Stories','AI Use Cases','AI Product Reviews','AI Events','AI for Work','AI for Students & Kids','AI for Home & Family','AI for Seniors','AI for Creators','AI for Small Business','AI Safety & Privacy','AI Health & Accessibility','How-To Guides','Science & Explainers'],feeds:[
  ['AI_NEWS','https://news.google.com/rss/search?q=(AI+model+launch+OR+AI+research+breakthrough+OR+AI+policy+OR+AI+safety+OR+AI+industry+major+update)&hl=en-IN&gl=IN&ceid=IN:en'],
  ['AI_TOOLS','https://news.google.com/rss/search?q=(AI+tool+launch+OR+AI+software+release+OR+AI+app+review+OR+AI+productivity+tool)&hl=en-IN&gl=IN&ceid=IN:en'],
  ['AI_WORK_PRO','https://news.google.com/rss/search?q=(AI+for+work+OR+AI+workflow+OR+AI+professional+productivity+OR+AI+office+automation+OR+AI+for+developers+OR+AI+for+teachers)&hl=en-IN&gl=IN&ceid=IN:en'],
@@ -403,29 +403,63 @@ function publisherNameForFeed(feedCode) {
   return names[feedCode] || '';
 }
 
+function editorialAgeHours_(item) {
+  const rawDate = String(item && (item.date || item.published || item.pubDate) || '').trim();
+  if (!rawDate) return null;
+  const timestamp = Date.parse(rawDate);
+  if (!Number.isFinite(timestamp)) return null;
+  return (Date.now() - timestamp) / 3600000;
+}
+
+function editorialFreshnessReason_(item) {
+  const age = editorialAgeHours_(item);
+  if (age === null) return 'publication date missing or unreadable; freshness cannot be verified';
+  if (age < -6) return 'RSS publication date is more than 6 hours in the future';
+  if (age > EDITORIAL_MAX_AGE_HOURS) return 'older than the 48-hour editorial window';
+  return '';
+}
+
+function editorialSourceScore_(item) {
+  const url = String(item && (item.publisherUrl || item.link) || '');
+  const hostMatch = url.match(/^https?:\/\/([^\/?#]+)/i);
+  const host = hostMatch ? hostMatch[1].toLowerCase().replace(/^www\./, '').split(':')[0] : '';
+  if (/(^|\.)(openai\.com|anthropic\.com|deepmind\.google|blog\.google|ai\.google|nvidia\.com|microsoft\.com|huggingface\.co|arxiv\.org|nature\.com|science\.org|nist\.gov|europa\.eu)$/.test(host)) return 20;
+  if (/(^|\.)(reuters\.com|apnews\.com|bbc\.com|bbc\.co\.uk|bloomberg\.com|cnbc\.com|ft\.com|wsj\.com|techcrunch\.com|theverge\.com|arstechnica\.com|technologyreview\.com|wired\.com|axios\.com|theinformation\.com)$/.test(host)) return 14;
+  const publisher = String(item && item.author || '');
+  if (/Reuters|Associated Press|BBC|Bloomberg|CNBC|Financial Times|Wall Street Journal|TechCrunch|The Verge|Ars Technica|MIT Technology Review|Wired/i.test(publisher)) return 14;
+  if (publisher.length >= 2) return 5;
+  return 0;
+}
+
 function sourceEligibilityReason(item) {
   const title = clean(item.title || '');
+  const summary = clean(item.summary || '');
   const publisher = clean(item.author || '');
   const publisherUrl = String(item.publisherUrl || item.link || '').trim();
+  const text = title + ' ' + summary;
 
   if (title.length < 25) return 'headline too short or vague';
   if (publisher.length < 2) return 'publisher name missing';
-  if (editorialPriority_(item) < 45) return 'low editorial value or no clear AI relevance';
-  if (AI_LOW_VALUE_TERMS.some(function(pattern) { return pattern.test(title); })) return 'clickbait, rumor or low-value AI content';
+  const freshnessProblem = editorialFreshnessReason_(item);
+  if (freshnessProblem) return freshnessProblem;
+  if (!AI_RELEVANCE_TERMS.test(text)) return 'no clear AI relevance in headline or RSS summary';
+  if (AI_LOW_VALUE_TERMS.some(function(pattern) { return pattern.test(title); })) return 'clickbait, rumor, listicle or low-value headline';
+  const score = editorialPriority_(item);
+  const age = editorialAgeHours_(item);
+  if (age > EDITORIAL_PRIMARY_AGE_HOURS && score < 90) {
+    return '24–48-hour reserve window: story does not meet the higher importance threshold';
+  }
+  if (score < EDITORIAL_MIN_SCORE) return 'editorial score below minimum (' + score + '/' + EDITORIAL_MIN_SCORE + ')';
+
   const hostMatch = publisherUrl.match(/^https?:\/\/([^\/?#]+)/i);
   if (!hostMatch) return 'publisher/article URL missing';
   const host = hostMatch[1].toLowerCase().replace(/^www\./, '').split(':')[0];
-
-  const socialHosts = [
-    'facebook.com', 'youtube.com', 'youtu.be', 'instagram.com',
-    'tiktok.com', 'x.com', 'twitter.com', 'reddit.com', 'linkedin.com'
-  ];
+  const socialHosts = ['facebook.com','youtube.com','youtu.be','instagram.com','tiktok.com','x.com','twitter.com','reddit.com','linkedin.com'];
   const isSocialHost = socialHosts.some(function(domain) {
     return host === domain || host.endsWith('.' + domain);
   });
   const socialPublisher = /(facebook|youtube|instagram|tiktok|reddit|linkedin|twitter)/i.test(publisher);
   if (isSocialHost || socialPublisher) return 'social media is not an article source';
-
   return '';
 }
 
@@ -433,8 +467,17 @@ function isEligibleStory(item) {
   return sourceEligibilityReason(item) === '';
 }
 
-const AI_PRIORITY_TERMS = [/model|release|launch|research|breakthrough|benchmark|safety|security|privacy|policy|regulation|copyright|funding|investment|acquisition|enterprise|business|jobs|workforce|agent|automation|workflow|productivity|education|learning|student|teacher|school|child|family|home|household|older adult|elderly|accessibility|assistive|healthcare|medical|developer|coding|creator|design|video|voice|open.source|robot|chip|compute|data.center|energy|evaluation|study|report|deployment|real.world|case.study|impact|India|Hindi/i];
-const AI_LOW_VALUE_TERMS = [/celebrity|influencer|viral|meme|funny|prank|rumou?r|leak|unverified|click here|you won't believe|shocking|top\s+\d+\s+prompts|prompt of the day|free wallpaper|horoscope/i];
+const AI_RELEVANCE_TERMS = /\b(artificial intelligence|generative ai|machine learning|deep learning|large language model|llm|ai agent|agentic ai|ai model|ai system|ai tool|ai research|ai safety|ai regulation|ai chip|ai assistant)\b|\b(openai|anthropic|claude|chatgpt|gpt[- ]?\d|gemini|deepmind|mistral|perplexity|hugging face|stability ai|midjourney|cohere|xai)\b/i;
+const AI_RELEVANCE_TITLE_TERMS = /\b(ai|artificial intelligence|machine learning|llm|gpt|claude|chatgpt|gemini|anthropic|openai|deepmind|mistral|perplexity|hugging face|xai|nvidia ai)\b/i;
+const AI_EVENT_TERMS = /\b(announc(?:es|ed|ing)?|launch(?:es|ed)?|releas(?:es|ed)|unveil(?:s|ed)?|introduc(?:es|ed)|ship(?:s|ped)|roll(?:s)? out|debut(?:s|ed)?|open[- ]?sources?|deploy(?:s|ed|ment)|acquir(?:es|ed)|fund(?:ing|ed)|rais(?:es|ed)|invest(?:s|ed|ment)|restrict(?:s|ed|ions?)|ban(?:s|ned)?|regulat(?:es|ed|ion)|polic(?:y|ies)|warn(?:s|ed|ing)|forecast|predict(?:s|ed|ion)?|project(?:s|ed|ion)?|revenue|profit|valuation|benchmark|breakthrough|vulnerabilit(?:y|ies)|breach|outage|shutdown|shut down|investigation|settlement|partnership|integrat(?:es|ed|ion)|pilot|trial|study|research|paper|findings|report)\b/i;
+const AI_IMPACT_TERMS = /\b(safety|security|privacy|copyright|regulation|law|policy|jobs?|workforce|layoffs?|revenue|business|enterprise|education|students?|teachers?|healthcare|medical|accessibility|small business|developers?|productivity|energy|semiconductor|data cent(?:er|re)|national security|election|misinformation|deepfake|real[- ]world deployment|customers?|users?)\b/i;
+const AI_EVIDENCE_TERMS = /\b(research|study|paper|benchmark|evaluation|trial|test results|data|survey|report|official|announced|filing|court|government|regulator|published|peer[- ]reviewed)\b/i;
+const AI_LOW_VALUE_TERMS = [/celebrity|influencer|viral|meme|funny|prank|rumou?r|leak|unverified|click here|you won't believe|shocking|top\s+\d+\s+prompts|prompt of the day|free wallpaper|horoscope|daily horoscope|astrology/i];
+const AI_NOVELTY_HOOK_TERMS = /\b(virtual wedding|ai wedding|ai romance|ai girlfriend|ai boyfriend|married an ai|dating an ai|ai falls in love|viral stunt|internet sensation)\b/i;
+const EDITORIAL_MIN_SCORE = 70;
+const EDITORIAL_MAX_AGE_HOURS = 48;
+const EDITORIAL_PRIMARY_AGE_HOURS = 24;
+
 function editorialAngle_(item) {
  const text=(String(item.ft||'')+' '+String(item.title||'')+' '+String(item.summary||'')+' '+String(item.author||'')).toLowerCase();
  if(/kids|child|student|school|education|learning|tutor|teacher/.test(text))return 'students_kids';
@@ -451,26 +494,72 @@ function editorialAngle_(item) {
  return 'general_ai';
 }
 function editorialPriority_(item) {
- const text=String(item.title||'')+' '+String(item.summary||'');
- if(AI_LOW_VALUE_TERMS.some(function(pattern){return pattern.test(text);}))return 0;
- let score=25;
- if(AI_PRIORITY_TERMS.some(function(pattern){return pattern.test(text);}))score+=20;
- if(/AI_|AI_DIRECT_/.test(String(item.ft||'')))score+=15;
- if(/OpenAI|Google|Anthropic|Microsoft|Meta|NVIDIA|DeepMind|Hugging Face|Stanford|MIT|Nature|Science|Reuters|BBC|The Verge|Ars Technica|TechCrunch/i.test(String(item.author||'')+' '+text))score+=12;
- if(/study|report|benchmark|research|safety|privacy|regulation|policy|real.world|case.study|workflow|how.to|guide|education|accessibility|small.business/i.test(text))score+=15;
- if(String(item.summary||'').length>180)score+=5;
- if(editorialAngle_(item)==='general_ai')score-=12;
- return score;
+  const title = String(item && item.title || '');
+  const summary = String(item && item.summary || '');
+  const text = title + ' ' + summary;
+  if (AI_LOW_VALUE_TERMS.some(function(pattern) { return pattern.test(title); })) return 0;
+
+  let score = 0;
+  if (AI_RELEVANCE_TITLE_TERMS.test(title)) score += 22;
+  else if (AI_RELEVANCE_TERMS.test(text)) score += 10;
+
+  if (AI_EVENT_TERMS.test(title)) score += 25;
+  else if (AI_EVENT_TERMS.test(summary)) score += 16;
+
+  if (AI_IMPACT_TERMS.test(text)) score += 18;
+  if (AI_EVIDENCE_TERMS.test(text)) score += 12;
+  score += editorialSourceScore_(item);
+
+  if (/^AI_RESEARCH_|^AI_DIRECT_/.test(String(item && item.ft || ''))) score += 4;
+  if (summary.length >= 250) score += 5;
+
+  const age = editorialAgeHours_(item);
+  if (age !== null && age >= -6 && age <= EDITORIAL_PRIMARY_AGE_HOURS) score += 20;
+  else if (age !== null && age <= EDITORIAL_MAX_AGE_HOURS) score += 8;
+
+  if (AI_NOVELTY_HOOK_TERMS.test(title)) {
+    const technicalIncident = /agent|autonomous|permission|security|safety|misconfigur|unauthori[sz]ed|internet access|unexpected behavior|out[- ]of[- ]scope/i.test(text);
+    score -= technicalIncident ? 15 : 35;
+  }
+  if (/\b(top|best)\s+\d+\b|\broundup\b|\bweekly digest\b/i.test(title)) score -= 20;
+  return score;
 }
+
 function dailyAngleCounts_() {
  const props=PropertiesService.getScriptProperties();
  const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
  try{const data=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}');return data.date===today&&data.counts?data.counts:{};}catch(_){return {};}
 }
-function editorialDiversityBonus_(item) {
- const counts=dailyAngleCounts_(),angle=editorialAngle_(item);
- return Math.max(-24,12-(Number(counts[angle]||0)*12));
+function editorialCompany_(item) {
+  const text = String((item && item.title || '') + ' ' + (item && item.summary || '') + ' ' + (item && item.author || '')).toLowerCase();
+  const companies = [
+    ['anthropic', /\banthropic\b|\bclaude\b/],
+    ['openai', /\bopenai\b|\bchatgpt\b|\bgpt[- ]?\d/],
+    ['google', /\bgoogle\b|\bdeepmind\b|\bgemini\b/],
+    ['microsoft', /\bmicrosoft\b|\bcopilot\b/],
+    ['nvidia', /\bnvidia\b/],
+    ['meta', /\bmeta\b|\blLaMA\b/i],
+    ['xai', /\bxai\b|\bgrok\b/],
+    ['mistral', /\bmistral\b/],
+    ['perplexity', /\bperplexity\b/],
+    ['huggingface', /\bhugging face\b/]
+  ];
+  for (let i = 0; i < companies.length; i++) {
+    if (companies[i][1].test(text)) return companies[i][0];
+  }
+  return '';
 }
+
+function editorialDiversityBonus_(item) {
+  const counts = dailyAngleCounts_();
+  const angle = editorialAngle_(item);
+  const angleBonus = Math.max(-24, 12 - (Number(counts[angle] || 0) * 12));
+  const company = editorialCompany_(item);
+  const companyCount = company ? Number(counts['company_' + company] || 0) : 0;
+  const companyBonus = !company ? 0 : (companyCount === 0 ? 8 : (companyCount === 1 ? -4 : -16));
+  return angleBonus + companyBonus;
+}
+
 function dailyPublishedTotal_() {
  const props=PropertiesService.getScriptProperties();
  const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
@@ -478,25 +567,30 @@ function dailyPublishedTotal_() {
  catch (_) { return 0; }
 }
 function recordPublishedAngle_(item,article) {
- const props=PropertiesService.getScriptProperties();
- const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
- let raw={}; try{raw=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}');}catch(_){}
- const data=dailyAngleCounts_();
- const angleMap={AI_NEWS:'general_ai',AI_TOOLS:'tools_product',AI_FOR_WORK:'work_professionals',AI_FOR_STUDENTS_AND_KIDS:'students_kids',AI_FOR_HOME_AND_FAMILY:'home_family',AI_FOR_HOMEMAKERS:'home_family',AI_FOR_OLDER_ADULTS:'seniors_accessibility',AI_FOR_SMALL_BUSINESS:'business_work',AI_FOR_CREATORS:'creators',AI_FOR_HEALTH_ACCESS:'health_access',AI_SAFETY_AND_PRIVACY:'safety_policy',AI_AGENTS_AND_AUTOMATION:'agents_automation',AI_RESEARCH_AND_MODELS:'research_models'};
- const angle=angleMap[String(article.editorial_angle||'').toUpperCase()]||editorialAngle_(item);
- data[angle]=Number(data[angle]||0)+1;
- const total=(raw.date===today?Number(raw.total||0):0)+1;
- props.setProperty('AI_DAILY_ANGLE_COUNTS',JSON.stringify({date:today,counts:data,total:total}));
+  const props=PropertiesService.getScriptProperties();
+  const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
+  let raw={}; try{raw=JSON.parse(props.getProperty('AI_DAILY_ANGLE_COUNTS')||'{}');}catch(_){}
+  const data=dailyAngleCounts_();
+  const angleMap={AI_NEWS:'general_ai',AI_TOOLS:'tools_product',AI_FOR_WORK:'work_professionals',AI_FOR_STUDENTS_AND_KIDS:'students_kids',AI_FOR_HOME_AND_FAMILY:'home_family',AI_FOR_HOMEMAKERS:'home_family',AI_FOR_OLDER_ADULTS:'seniors_accessibility',AI_FOR_SMALL_BUSINESS:'business_work',AI_FOR_CREATORS:'creators',AI_FOR_HEALTH_ACCESS:'health_access',AI_SAFETY_AND_PRIVACY:'safety_policy',AI_AGENTS_AND_AUTOMATION:'agents_automation',AI_RESEARCH_AND_MODELS:'research_models'};
+  const angle=angleMap[String(article.editorial_angle||'').toUpperCase()]||editorialAngle_(item);
+  data[angle]=Number(data[angle]||0)+1;
+  const company=editorialCompany_(item);
+  if(company)data['company_'+company]=Number(data['company_'+company]||0)+1;
+  const total=(raw.date===today?Number(raw.total||0):0)+1;
+  props.setProperty('AI_DAILY_ANGLE_COUNTS',JSON.stringify({date:today,counts:data,total:total}));
 }
+
 function sortCandidates_(items) {
- return items.sort(function(a,b) {
-  const scoreDiff=(editorialPriority_(b)+editorialDiversityBonus_(b))-(editorialPriority_(a)+editorialDiversityBonus_(a));
-  if(scoreDiff)return scoreDiff;
-  const parsedA=Date.parse(a.date||''),parsedB=Date.parse(b.date||'');
-  const dateA=Number.isFinite(parsedA)?parsedA:0,dateB=Number.isFinite(parsedB)?parsedB:0;
-  if(dateA!==dateB)return dateB-dateA;
-  return (googleNewsArticleId(a.link)?1:0)-(googleNewsArticleId(b.link)?1:0);
- });
+  return items.sort(function(a,b) {
+    const scoreA = editorialPriority_(a) + editorialDiversityBonus_(a);
+    const scoreB = editorialPriority_(b) + editorialDiversityBonus_(b);
+    if (scoreA !== scoreB) return scoreB - scoreA;
+    const parsedA = Date.parse(a.date || ''), parsedB = Date.parse(b.date || '');
+    const dateA = Number.isFinite(parsedA) ? parsedA : 0;
+    const dateB = Number.isFinite(parsedB) ? parsedB : 0;
+    if (dateA !== dateB) return dateB - dateA;
+    return (googleNewsArticleId(a.link) ? 1 : 0) - (googleNewsArticleId(b.link) ? 1 : 0);
+  });
 }
 
 function googleNewsCooldownActive() {
@@ -766,6 +860,7 @@ function makeArticle(x, groqKey) {
     'आप अGyan360 के बहु-विषयक हिंदी न्यूज़रूम के senior Hindi editor हैं। Publisher की मूल article page से निकाला गया source text आपका प्राथमिक evidence है। उसी के आधार पर मौलिक, स्पष्ट और तथ्यपरक हिंदी रिपोर्ट लिखें।',
     'मुख्य editorial mission: अGyan360 को AI Updates और AI के practical, informative उपयोगों का हिंदी प्रकाशन बनाएं। केवल स्पष्ट AI relevance और पाठक के लिए वास्तविक महत्व वाली खबरें चुनें।',
     'IMPORTANCE FILTER: बड़ी model/product release, verified capability change, research result, benchmark, safety/privacy/security, policy/regulation, business/workforce impact, credible real-world deployment, education/learning, accessibility/older adults, small business productivity या source-supported workflow को प्राथमिकता दें। मामूली feature tweak, celebrity/viral AI gimmick, rumor, listicle, PR-only claims, vague AI mentions और low-impact social posts reject करें।',
+    'HEADLINE STANDARD: सनसनीखेज hook, meme, virtual wedding/romance angle या viral anecdote को मुख्य खबर न बनाएं। यदि उसके पीछे वास्तविक agent-safety, cybersecurity, policy या business घटना हो, तो उसी वास्तविक प्रभाव को headline और लेख का केंद्र बनाएं। Forecast को forecast, दावा को दावा और प्रयोग को प्रयोग ही लिखें; अनुमान को confirmed fact न बनाएं।',
     'AUDIENCE VARIETY: editorial_angle में source-supported angle चुनें: AI_NEWS, AI_TOOLS, AI_FOR_WORK, AI_FOR_STUDENTS_AND_KIDS, AI_FOR_HOME_AND_FAMILY, AI_FOR_HOMEMAKERS, AI_FOR_OLDER_ADULTS, AI_FOR_SMALL_BUSINESS, AI_FOR_CREATORS, AI_FOR_HEALTH_ACCESS, AI_SAFETY_AND_PRIVACY, AI_AGENTS_AND_AUTOMATION, AI_RESEARCH_AND_MODELS. हर article में बताएं कि update किस audience के लिए उपयोगी है और क्यों। Source किसी audience/use case को support न करे तो जबरन fit न करें।',
     'PRACTICAL ARTICLES: AI कैसे किसी के काम में मदद करता है, यह तभी explain करें जब source में वास्तविक product, capability, example या evidence दिया हो। बच्चों के safe learning, घर/परिवार/गृहिणियों के planning tasks, professionals के workflows, और senior citizens के voice/accessibility use cases के लिए अलग-अलग angles बनाएं। Unsupported tips या imaginary product claims न जोड़ें।',
     'विषय: AI news, AI tools, AI research, AI productivity, AI education, AI accessibility, AI safety, AI business, AI workflows और source-backed practical explainers। Non-AI general entertainment/gaming/product stories इस AI newsroom में reject करें।',
