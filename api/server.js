@@ -258,47 +258,6 @@ async function generateImage(body) {
   throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
 }
 
-async function runCloudflareImageSelfTest() {
-  if (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN) {
-    console.error("CLOUDFLARE_IMAGE_SELF_TEST_FAILED", "missing_credentials");
-    return;
-  }
-  try {
-    const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
-      encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/run/" + CLOUDFLARE_IMAGE_MODEL;
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + CLOUDFLARE_API_TOKEN,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        prompt: "Editorial illustration of a modern Indian newsroom, journalists at computers, warm natural light, no text, no logos.",
-        steps: 4
-      }),
-      signal: AbortSignal.timeout(120000)
-    });
-    const data = await response.json().catch(function () { return {}; });
-    if (!response.ok || data.success === false) {
-      const detail = data.errors && data.errors[0] && data.errors[0].message;
-      console.error("CLOUDFLARE_IMAGE_SELF_TEST_FAILED", "http_status=" + response.status,
-        "provider_error=" + String(detail || "unspecified").slice(0, 180));
-      return;
-    }
-    const encoded = data.result && data.result.image;
-    if (typeof encoded !== "string" || encoded.length < 1000) {
-      console.error("CLOUDFLARE_IMAGE_SELF_TEST_FAILED", "image_payload_missing_or_invalid");
-      return;
-    }
-    console.log("CLOUDFLARE_IMAGE_SELF_TEST_OK", "model=" + CLOUDFLARE_IMAGE_MODEL,
-      "image_base64_chars=" + encoded.length);
-  } catch (err) {
-    // Never log error.message: malformed Authorization errors can include the token itself.
-    console.error("CLOUDFLARE_IMAGE_SELF_TEST_FAILED", "exception_type=" +
-      String(err && err.name || "UnknownError"));
-  }
-}
-
 function oauthPage(res, code, html) {
   res.writeHead(code, {
     "Content-Type": "text/html; charset=utf-8",
@@ -468,10 +427,6 @@ const app = http.createServer(async function (req, res) {
 if (require.main === module) {
   app.listen(PORT, "0.0.0.0", function () {
     console.log("Agyan360 API listening on " + PORT);
-    if (process.env.CLOUDFLARE_IMAGE_SELF_TEST === "true") {
-      console.log("CLOUDFLARE_IMAGE_SELF_TEST_STARTED");
-      runCloudflareImageSelfTest();
-    }
   });
 }
 
