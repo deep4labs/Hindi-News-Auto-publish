@@ -271,6 +271,7 @@ jobs:
               publisherArticleTitle: 'Test publisher article',
               publisherArticleDate: '',
               ft: 'AI_NEWS',
+              date: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
               summary: 'AI research model release with verified update'
             };
             const safeArticle = {
