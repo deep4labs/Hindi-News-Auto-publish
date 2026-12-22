@@ -868,7 +868,7 @@ function makeArticle(x, groqKey) {
     'केवल ये categories चुनें: ' + C.cats.join(', '),
     'SOURCE QUALITY: अगर publisher page अधूरा, paywall, login page, generic homepage, असंबंधित या पर्याप्त विवरण के बिना हो तो reject=true करें।',
     'FACTUAL ACCURACY: केवल source text में मौजूद facts लिखें। कोई date, quote, statistic, price, specification, name, motive, promise, eyewitness detail या context न गढ़ें। अनिश्चित बात को confirmed fact न बनाएं।',
-    'NUMERIC FACT CHECK: लेख में लिखी हर संख्या, तारीख, प्रतिशत, राशि, माप और गिनती publisher source text में स्पष्ट रूप से मौजूद होनी चाहिए। संख्या को बदलें, अनुमान से round करें या source में न दिए गए currency conversion/गणना न करें।',
+    'NUMERIC FACT CHECK: लेख में केवल वही अंक/संख्या/तारीख/प्रतिशत/राशि/माप लिखें जो publisher source text में स्पष्ट रूप से मौजूद हों। अपनी ओर से उदाहरण, क्रमांकित सूची, बिंदुओं की numbering, अनुमान, गणना, currency conversion या सामान्य numeric claims न जोड़ें। यदि किसी संख्या की पुष्टि न हो तो उसे पूरी तरह छोड़ दें। Hindi digits और English digits दोनों में source की ही संख्या रखें।',
     'ACTION-VERB ACCURACY: Source में जो action साफ लिखा है वही लिखें। “walked out to the anthem” का अर्थ राष्ट्रगान गाना नहीं है; “attended” का अर्थ “organised” नहीं; “helped open” का अर्थ “owned” नहीं। आस-पास के वाक्य से नया action या जिम्मेदारी न निकालें।',
     'QUOTES: Direct quote का अर्थ न बदलें। किसी के कथन को paraphrase कर सकते हैं, लेकिन उसे quotation marks में exact quote की तरह न दिखाएं। व्यंग्य/हास्य को तथ्यात्मक आरोप या कानूनी अपराध में न बदलें।',
     'CONTEXT AND COMPLETENESS: कहानी के सभी materially important चरण और उनका सही क्रम बनाए रखें। खासकर legal/official status, disputed claims, denials, investigations, corrections, relationships, marriage/divorce, final outcome और घटना के परिणाम न छोड़ें। यदि source बताता है कि कोई पद/खिताब केवल कागज़ पर था या आधिकारिक मान्यता संदिग्ध थी, तो यह caveat लेख में साफ रखें; केवल headline देखकर वास्तविक आधिकारिक पद न लिखें।',
@@ -906,7 +906,7 @@ function makeArticle(x, groqKey) {
       body: {
         model: C.model,
         temperature: 0.1,
-        max_tokens: 6500,
+        max_tokens: 5000,
         response_format: { type: 'json_object' },
         messages: messages
       }
@@ -921,7 +921,7 @@ function makeArticle(x, groqKey) {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 6500,
+          maxOutputTokens: 5000,
           responseMimeType: 'application/json'
         }
       }
@@ -938,7 +938,7 @@ function makeArticle(x, groqKey) {
       body: {
         model: openRouterModel,
         temperature: 0.1,
-        max_tokens: 6500,
+        max_tokens: 5000,
         response_format: { type: 'json_object' },
         messages: messages
       }
@@ -951,14 +951,7 @@ function makeArticle(x, groqKey) {
     const provider = providers[i];
     if (!provider.key) continue;
     try {
-      const response = UrlFetchApp.fetch(provider.url, {
-        method: 'post',
-        contentType: 'application/json',
-        headers: Object.assign({ 'Content-Type': 'application/json' }, provider.headers || {}),
-        payload: JSON.stringify(provider.body),
-        muteHttpExceptions: true,
-        timeoutSeconds: 25
-      });
+      const response = fetchAiProviderWithRetry_(provider);
       const code = response.getResponseCode();
       const raw = response.getContentText();
       if (code < 200 || code > 299) {
@@ -1005,6 +998,40 @@ function makeArticle(x, groqKey) {
       numberFailures.join(' | ').slice(0, 1000));
   }
   throw Error('All AI text providers failed validation. ' + errors.join(' | '));
+}
+
+/**
+ * Retry only temporary provider throttling/outages. Editorial validation failures
+ * are not retried here; the next configured provider gets a chance instead.
+ */
+function fetchAiProviderWithRetry_(provider) {
+  let lastResponse = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = UrlFetchApp.fetch(provider.url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, provider.headers || {}),
+      payload: JSON.stringify(provider.body),
+      muteHttpExceptions: true,
+      timeoutSeconds: 25
+    });
+    const code = response.getResponseCode();
+    if (code >= 200 && code <= 299) return response;
+    lastResponse = response;
+    if (code !== 429 && code !== 500 && code !== 502 && code !== 503 && code !== 504) {
+      return response; // Let the caller report permanent/auth/configuration errors.
+    }
+    if (attempt < 2) {
+      const body = response.getContentText() || '';
+      const match = body.match(/try again in ([0-9]+(?:\\.[0-9]+)?)s/i);
+      const suggestedSeconds = match ? Number(match[1]) : (code === 429 ? 8 : 5);
+      const waitMs = Math.min(15000, Math.max(4000, Math.ceil(suggestedSeconds * 1000) + 1000));
+      Logger.log('AI_PROVIDER_RETRY ' + provider.name + ' HTTP ' + code +
+        '; waiting ' + waitMs + 'ms; attempt ' + (attempt + 2) + '/3');
+      Utilities.sleep(waitMs);
+    }
+  }
+  return lastResponse;
 }
 
 function asciiDigits_(value) {
