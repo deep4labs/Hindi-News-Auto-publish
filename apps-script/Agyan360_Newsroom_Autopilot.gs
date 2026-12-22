@@ -444,7 +444,7 @@ function sourceEligibilityReason(item) {
   if (freshnessProblem) return freshnessProblem;
   if (!AI_RELEVANCE_TERMS.test(text)) return 'no clear AI relevance in headline or RSS summary';
   if (AI_LOW_VALUE_TERMS.some(function(pattern) { return pattern.test(title); })) return 'clickbait, rumor, listicle or low-value headline';
-  if (/\\bviral\\b/i.test(title) && !/deepfake|scam|misinformation|safety|security|fraud|election/i.test(text)) return 'viral gimmick without clear public-interest relevance';
+  if (/\bviral\b/i.test(title) && !/deepfake|scam|misinformation|safety|security|fraud|election/i.test(text)) return 'viral gimmick without clear public-interest relevance';
   const score = editorialPriority_(item);
   const age = editorialAgeHours_(item);
   if (age > EDITORIAL_PRIMARY_AGE_HOURS && score < 90) {
@@ -468,7 +468,7 @@ function isEligibleStory(item) {
   return sourceEligibilityReason(item) === '';
 }
 
-const AI_RELEVANCE_TERMS = /\\bai\\b|\b(artificial intelligence|generative ai|machine learning|deep learning|large language model|llm|ai agent|agentic ai|ai model|ai system|ai tool|ai research|ai safety|ai regulation|ai chip|ai assistant)\b|\b(openai|anthropic|claude|chatgpt|gpt[- ]?\d|gemini|deepmind|mistral|perplexity|hugging face|stability ai|midjourney|cohere|xai)\b/i;
+const AI_RELEVANCE_TERMS = /\bai\b|\b(artificial intelligence|generative ai|machine learning|deep learning|large language model|llm|ai agent|agentic ai|ai model|ai system|ai tool|ai research|ai safety|ai regulation|ai chip|ai assistant)\b|\b(openai|anthropic|claude|chatgpt|gpt[- ]?\d|gemini|deepmind|mistral|perplexity|hugging face|stability ai|midjourney|cohere|xai)\b/i;
 const AI_RELEVANCE_TITLE_TERMS = /\b(ai|artificial intelligence|machine learning|llm|gpt|claude|chatgpt|gemini|anthropic|openai|deepmind|mistral|perplexity|hugging face|xai|nvidia ai)\b/i;
 const AI_EVENT_TERMS = /\b(announc(?:es|ed|ing)?|launch(?:es|ed)?|release(?:s|d)?|unveil(?:s|ed)?|introduc(?:es|ed)|ship(?:s|ped)|roll(?:s)? out|debut(?:s|ed)?|open[- ]?sources?|deploy(?:s|ed|ment)|acquir(?:es|ed)|fund(?:ing|ed)|rais(?:es|ed)|invest(?:s|ed|ment)|restrict(?:s|ed|ions?)|ban(?:s|ned)?|regulat(?:es|ed|ion)|polic(?:y|ies)|warn(?:s|ed|ing)|forecast|predict(?:s|ed|ion)?|project(?:s|ed|ion)?|revenue|profit|valuation|benchmark|breakthrough|vulnerabilit(?:y|ies)|breach|outage|shutdown|shut down|investigation|settlement|partnership|integrat(?:es|ed|ion)|pilot|trial|study|research|paper|findings|report)\b/i;
 const AI_IMPACT_TERMS = /\b(safety|security|privacy|copyright|regulation|law|policy|jobs?|workforce|layoffs?|revenue|business|enterprise|education|students?|teachers?|healthcare|medical|accessibility|small business|developers?|productivity|energy|semiconductor|data cent(?:er|re)|national security|election|misinformation|deepfake|real[- ]world deployment|customers?|users?)\b/i;
