@@ -356,7 +356,7 @@ jobs:
           assert.ok(source.includes('function editorialCompany_(item)'));
 
           const editorialProbe = new Function(source +
-            '\\nreturn { sourceEligibilityReason, editorialPriority_ };'
+            '\nreturn { sourceEligibilityReason, editorialPriority_ };'
           )();
           const recentEditorialItem = {
             title: 'Anthropic announces major AI model research breakthrough and safety restrictions',
