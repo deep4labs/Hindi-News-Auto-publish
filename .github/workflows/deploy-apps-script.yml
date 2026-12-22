@@ -1,0 +1,41 @@
+name: Deploy Agyan360 Newsroom to Google Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps-script/**"
+      - ".github/workflows/deploy-apps-script.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install clasp
+        run: npm install --global @google/clasp
+
+      - name: Configure Google Apps Script credentials
+        env:
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+        run: |
+          test -n "$CLASP_CREDENTIALS" || (echo "Missing GitHub secret: CLASP_CREDENTIALS" && exit 1)
+          test -n "$GAS_SCRIPT_ID" || (echo "Missing GitHub secret: GAS_SCRIPT_ID" && exit 1)
+          printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"apps-script"}\n' "$GAS_SCRIPT_ID" > .clasp.json
+
+      - name: Push Apps Script source (does not run the newsroom)
+        run: clasp push --force
