@@ -348,7 +348,7 @@ jobs:
           assert.ok(source.includes('AI_LOW_VALUE_TERMS'));
           assert.ok(source.includes('function editorialDiversityBonus_(item)'));
           assert.ok(source.includes('dailyPublishedTotal_() >= C.dailyTarget'));
-          assert.ok(source.includes('dailyTarget:5'));
+          assert.ok(source.includes('dailyTarget:18'));
           assert.ok(source.includes('EDITORIAL_MIN_SCORE = 70'));
           assert.ok(source.includes('EDITORIAL_MAX_AGE_HOURS = 48'));
           assert.ok(source.includes('function editorialFreshnessReason_(item)'));
