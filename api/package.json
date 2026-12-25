@@ -3,6 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "description": "Agyan360 Fact Check and Gemini editorial image API",
-  "scripts": { "start": "node server.js", "check": "node --check server.js" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check editorial-image.js",
+    "test": "node --test editorial-image.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "sharp": "0.34.5"
+  }
 }

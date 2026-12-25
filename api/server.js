@@ -1,5 +1,6 @@
 const http = require("node:http");
 const crypto = require("node:crypto");
+const { normalizeEditorialImage } = require("./editorial-image");
 
 const PORT = Number(process.env.PORT || 10000);
 const SITE_ORIGIN = process.env.CORS_ORIGIN || "https://agyan360.onrender.com";
@@ -217,7 +218,7 @@ async function generateImage(body) {
         }
       }
       if (!image || !image.data) throw new Error("Gemini image output missing.");
-      return { mimeType: image.mime_type || image.mimeType || "image/png", imageBase64: image.data, model: "gemini-3.1-flash-image", provider: "Gemini" };
+      return await normalizeEditorialImage({ mimeType: image.mime_type || image.mimeType || "image/png", imageBase64: image.data, model: "gemini-3.1-flash-image", provider: "Gemini" });
     } catch (e) { failures.push("Gemini: " + e.message); }
   }
   if (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN) {
@@ -237,7 +238,7 @@ async function generateImage(body) {
       }
       const encoded = data.result && data.result.image;
       if (!encoded) throw new Error("Cloudflare image output missing.");
-      return { mimeType: "image/jpeg", imageBase64: encoded, model: CLOUDFLARE_IMAGE_MODEL, provider: "Cloudflare Workers AI" };
+      return await normalizeEditorialImage({ mimeType: "image/jpeg", imageBase64: encoded, model: CLOUDFLARE_IMAGE_MODEL, provider: "Cloudflare Workers AI" });
     } catch (e) { failures.push("Cloudflare Workers AI: " + e.message); }
   }
   if (OPENAI_KEY) {
@@ -252,7 +253,7 @@ async function generateImage(body) {
       if (!r.ok) throw new Error((data.error && data.error.message) || ("OpenAI image HTTP " + r.status));
       const encoded = data.data && data.data[0] && data.data[0].b64_json;
       if (!encoded) throw new Error("OpenAI image output missing.");
-      return { mimeType: "image/jpeg", imageBase64: encoded, model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", provider: "OpenAI" };
+      return await normalizeEditorialImage({ mimeType: "image/jpeg", imageBase64: encoded, model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-flare", provider: "OpenAI" });
     } catch (e) { failures.push("OpenAI: " + e.message); }
   }
   throw Object.assign(new Error("All image providers failed. " + failures.join(" | ")), { status: 502, code: "IMAGE_PROVIDERS_FAILED" });
@@ -431,3 +432,4 @@ if (require.main === module) {
 }
 
 module.exports = { app, secureTokenMatch };
+
