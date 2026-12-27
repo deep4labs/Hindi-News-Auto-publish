@@ -16,6 +16,9 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Install locked API dependencies
+        working-directory: api
+        run: npm ci --no-audit --no-fund
       - name: Validate Render API syntax
         run: node --check api/server.js
       - name: Smoke test API routes and website scripts
