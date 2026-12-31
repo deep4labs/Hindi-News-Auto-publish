@@ -61,6 +61,11 @@ button{cursor:pointer}
 .updates-track{display:flex;align-items:center;gap:25px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:0 15px;white-space:nowrap}
 .updates-track::-webkit-scrollbar{display:none}.update-link{flex:0 0 auto;max-width:min(440px,55vw);font-size:13px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .update-link:before{content:"•";color:var(--gold);padding-right:9px}
+.smart-reader-promo{display:flex;justify-content:center;margin:-7px 0 13px}
+.smart-reader-cta{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;min-height:44px;padding:8px 15px;border-radius:999px;background:#153f71;color:#fff;font-size:13px;font-weight:800;text-align:center;line-height:1.4;box-shadow:0 3px 10px rgba(16,38,61,.12)}
+.smart-reader-cta:hover{background:#10263d}.smart-reader-cta .cta-free{color:#ffe0a0;white-space:nowrap;font-size:11px}
+[data-theme="dark"] .smart-reader-cta{background:#214f80}
+@media(max-width:360px){.smart-reader-cta{font-size:12px;padding-inline:10px;gap:5px}.smart-reader-promo{margin-top:-5px}}
 .page-intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:7px 0 16px}
 .kicker{font-size:10px;letter-spacing:2px;color:var(--gold-text);font-weight:800;text-transform:uppercase}
 .page-intro h1{font-family:Georgia,"Noto Serif Devanagari",serif;font-size:27px;line-height:1.2;margin:3px 0 0}
@@ -344,6 +349,9 @@ html,body{max-width:100%;overflow-x:hidden}
   <div class="updates-label" id="updatesLabel">ताज़ा अपडेट</div>
   <div class="updates-track" id="updatesTrack" aria-live="polite"><span class="update-link">खबरें लोड हो रही हैं…</span></div>
  </section>
+ <div class="smart-reader-promo">
+  <a class="smart-reader-cta" href="https://deep4labs.github.io/agyan360-screen-reader/?free=1" aria-label="AI से क्लास बदलें, फ्री Smart E-book पढ़ें और सुनें"><span aria-hidden="true">🎧</span><span>AI से क्लास बदलें</span><span class="cta-free">• Free Read &amp; Listen</span></a>
+ </div>
  <div class="page-intro">
   <div><div class="kicker">अGyan360 हिंदी न्यूज़रूम</div><h1>आज की प्रमुख खबरें और उपयोगी रिपोर्ट</h1></div>
   <div class="feed-status" id="feedStatus" role="status">WordPress से खबरें लाई जा रही हैं…</div>
