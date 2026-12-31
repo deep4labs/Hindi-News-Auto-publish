@@ -48,6 +48,11 @@ button{cursor:pointer}
 [data-theme="dark"] .brand-name{color:#f0d9ac}
 .brand-tag{margin-top:6px;color:var(--muted);font-size:10px;letter-spacing:1.8px;text-transform:uppercase}
 .head-actions{display:flex;align-items:center;gap:9px}
+.search-toggle{display:none}
+.search-toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.search-toggle .close-icon{display:none}
+.search-toggle[aria-expanded="true"] .search-icon{display:none}
+.search-toggle[aria-expanded="true"] .close-icon{display:block}
 .search-form{display:flex;align-items:center;border:1px solid var(--line);background:var(--paper);border-radius:8px;overflow:hidden}
 .search-form input{width:230px;max-width:34vw;border:0;background:transparent;color:var(--ink);padding:10px 12px;outline:none}
 .search-form button,.theme-button{border:0;background:var(--navy);color:white;padding:10px 13px;font-weight:700}
@@ -280,6 +285,16 @@ html,body{max-width:100%;overflow-x:hidden}
  .search-form{flex:1 1 auto;min-width:0}
  .search-form input{width:100%;max-width:none;min-width:0}
  .theme-button{flex:0 0 auto}
+ .masthead.has-mobile-search .masthead-inner{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:7px;min-height:68px;padding-block:10px}
+ .masthead.has-mobile-search .brand{grid-area:1/1;min-width:0}
+ .masthead.has-mobile-search .head-actions{display:contents}
+ .masthead.has-mobile-search .search-toggle,.masthead.has-mobile-search .theme-button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
+ .masthead.has-mobile-search .search-toggle{grid-area:1/2}
+ .masthead.has-mobile-search .theme-button{grid-area:1/3}
+ .masthead.has-mobile-search .search-form{display:none;grid-area:2/1/3/4;width:100%;margin-top:2px}
+ .masthead.has-mobile-search.search-open .search-form{display:flex}
+ .masthead.has-mobile-search .search-form input{font-size:16px;min-height:44px;padding:9px 12px}
+ .masthead.has-mobile-search .search-form button{font-size:13px;min-height:44px;padding:9px 12px}
  .page-intro{align-items:flex-start;flex-direction:column;gap:5px}
  .feed-status{text-align:left}
  .feature-layout{gap:14px}
@@ -323,6 +338,10 @@ html,body{max-width:100%;overflow-x:hidden}
    <div><div class="brand-name">अGyan360</div><div class="brand-tag">NEWS · TECH · AI · REVIEWS</div></div>
   </a>
   <div class="head-actions">
+   <button class="search-toggle" id="mobileSearchToggle" type="button" aria-controls="searchForm" aria-expanded="false" aria-label="खबरें खोजें" title="खबरें खोजें">
+    <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 5 5"/></svg>
+    <svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+   </button>
    <form class="search-form" id="searchForm" role="search">
     <label class="sr-only" for="searchInput">खबरें खोजें</label>
     <input id="searchInput" type="search" placeholder="खबरें खोजें…" autocomplete="off">
@@ -669,9 +688,38 @@ async function searchStories(query){
   render();
  }
 }
+// Keep the mobile search compact without changing the desktop search form.
+const searchToggle=$("#mobileSearchToggle");
+const searchHeader=searchToggle.closest(".masthead");
+const compactSearch=window.matchMedia("(max-width:680px)");
+function setMobileSearch(open,focus=true){
+ searchHeader.classList.toggle("search-open",open);
+ searchToggle.setAttribute("aria-expanded",String(open));
+ const label=open?"खोज बंद करें":"खबरें खोजें";
+ searchToggle.setAttribute("aria-label",label);
+ searchToggle.title=label;
+ if(focus)(open?$("#searchInput"):searchToggle).focus({preventScroll:true});
+}
+searchToggle.addEventListener("click",()=>setMobileSearch(searchToggle.getAttribute("aria-expanded")!=="true"));
+searchHeader.addEventListener("keydown",event=>{
+ if(event.key==="Escape"&&compactSearch.matches&&searchToggle.getAttribute("aria-expanded")==="true"){
+  event.preventDefault();
+  setMobileSearch(false);
+ }
+});
+compactSearch.addEventListener("change",()=>{
+ const active=document.activeElement;
+ if(compactSearch.matches)setMobileSearch(false,active===$("#searchInput"));
+ else{
+  setMobileSearch(false,false);
+  if(active===searchToggle)$("#searchInput").focus({preventScroll:true});
+ }
+});
+searchHeader.classList.add("has-mobile-search");
 $("#searchForm").addEventListener("submit",event=>{
  event.preventDefault();
  searchStories($("#searchInput").value);
+ if(compactSearch.matches)setMobileSearch(false);
  $("#latest").scrollIntoView({behavior:"smooth",block:"start"});
 });
 async function loadMoreStories(){
